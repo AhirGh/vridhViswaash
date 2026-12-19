@@ -92,7 +92,13 @@ enum class S(val en: String, val hi: String, val bn: String) {
     SCAN_ERR_READ("Could not read the picture right now. Please try again.", "अभी फ़ोटो पढ़ नहीं पाए। कृपया फिर कोशिश कीजिए।", "এখন ছবিটা পড়া গেল না। আবার চেষ্টা করুন।"),
     SCAN_ERR_OPEN("That picture could not be opened. Please try another.", "यह फ़ोटो खुल नहीं पाई। कोई और चुनिए।", "এই ছবিটা খোলা গেল না। অন্য একটা বাছুন।"),
     SCAN_ERR_CAMERA("The camera could not be opened. Choose a picture from the gallery instead.", "कैमरा नहीं खुल पाया। गैलरी से फ़ोटो चुनिए।", "ক্যামেরা খোলা গেল না। গ্যালারি থেকে ছবি বাছুন।"),
-    SIGN_FIRST("Please sign in first.", "पहले साइन इन कीजिए।", "আগে সাইন ইন করুন।");
+    SIGN_FIRST("Please sign in first.", "पहले साइन इन कीजिए।", "আগে সাইন ইন করুন।"),
+    RX_FORM_BTN("Prescription & schedule form", "पर्चा व रूटीन फ़ॉर्म", "প্রেসক্রিপশন ও রুটিন ফর্ম"),
+    RX_FORM_TITLE("Prescription routine", "पर्चा और रूटीन", "প্রেসক্রিপশন রুটিন"),
+    RX_FORM_SAVE("Save routine & reminders", "रूटीन और अलार्म सहेजें", "রুটিন ও রিমাইন্ডার সেভ করুন"),
+    RX_FORM_SAVED("Saved. Your medicines and schedule reminders are updated.", "सहेजा गया। आपकी दवाइयाँ और अलार्म अपडेट हो गए।", "সেভ হয়েছে। আপনার ওষুধ ও রিমাইন্ডার আপডেট হয়েছে।"),
+    METRICS_DASH_BTN("Checkup metrics & discipline", "स्वास्थ्य माप और अनुशासन", "স্বাস্থ্য মাপ ও ওষুধের হিসাব"),
+    METRICS_TITLE("Progress & checkups", "प्रगति और जाँच", "অগ্রগতি ও স্বাস্থ্য পরীক্ষা");
 
     fun text(lang: Lang, vars: Map<String, String> = emptyMap()): String {
         var s = when (lang) { Lang.EN -> en; Lang.HI -> hi; Lang.BN -> bn }

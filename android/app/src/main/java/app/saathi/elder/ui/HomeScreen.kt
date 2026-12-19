@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -160,6 +162,18 @@ fun HomeScreen(vm: AppViewModel) {
                 }.padding(vertical = 12.dp),
             )
         }
+
+        OutlineBigButton(
+            text = S.RX_FORM_BTN.text(lang),
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Outlined.EditNote,
+        ) { vm.screen = AppViewModel.Screen.PRESCRIPTION_FORM }
+
+        OutlineBigButton(
+            text = "${S.METRICS_DASH_BTN.text(lang)} · ${state.medicineDiscipline.adherencePercent}%",
+            modifier = Modifier.fillMaxWidth(),
+            icon = Icons.Outlined.MonitorHeart,
+        ) { vm.screen = AppViewModel.Screen.HEALTH_METRICS }
 
         Hairline()
         SectionLabel(S.YOUR_PEOPLE.text(lang))

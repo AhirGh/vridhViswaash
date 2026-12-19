@@ -61,6 +61,110 @@ data class PendingAction(
 )
 
 @Serializable
+data class UserSettingsDto(
+    val language: String = "bn",
+    val voiceMode: String = "auto",
+    val speakSlower: Boolean = false,
+    val confirmReadBack: Boolean = true,
+    val addressStyle: String = "respectful",
+)
+
+@Serializable
+data class MedicineHistoryEntry(
+    val id: String = "",
+    val name: String,
+    val dose: String = "",
+    val lastTimes: List<String> = emptyList(),
+    val lastInstructions: String = "",
+    val lastDurationDays: Int = 30,
+    val source: String = "manual",
+    val firstSeenAt: String = "",
+    val lastUsedAt: String = "",
+    val prescriptionCount: Int = 1,
+    val totalDosesTaken: Int = 0,
+)
+
+@Serializable
+data class HealthMetricEntry(
+    val id: String = "",
+    val date: String = "",
+    val at: String = "",
+    val kind: String = "other",
+    val label: String,
+    val value: Double,
+    val secondaryValue: Double? = null,
+    val unit: String = "",
+    val context: String = "",
+    val source: String = "manual",
+    val confidence: String = "manual",
+    val confidenceScore: Int = 100,
+    val notes: String = "",
+)
+
+@Serializable
+data class DailyDisciplinePoint(
+    val date: String = "",
+    val dayLabel: String = "",
+    val taken: Int = 0,
+    val scheduled: Int = 0,
+    val percent: Int = 100,
+)
+
+@Serializable
+data class SlotDiscipline(
+    val slot: String = "",
+    val taken: Int = 0,
+    val scheduled: Int = 0,
+    val percent: Int = 100,
+)
+
+@Serializable
+data class MedicineDisciplineStats(
+    val adherencePercent: Int = 100,
+    val takenDoses: Int = 0,
+    val scheduledDoses: Int = 0,
+    val snoozedDoses: Int = 0,
+    val missedDoses: Int = 0,
+    val streakDays: Int = 0,
+    val gradeLabel: String = "No due doses yet",
+    val dailyBreakdown: List<DailyDisciplinePoint> = emptyList(),
+    val slotBreakdown: List<SlotDiscipline> = emptyList(),
+    val distinctMedicinesEver: Int = 0,
+    val savedPrescriptionsCount: Int = 0,
+    val totalDosesEverTaken: Int = 0,
+)
+
+@Serializable
+data class MetricDayPoint(
+    val date: String = "",
+    val dayLabel: String = "",
+    val avgValue: Double? = null,
+    val avgSecondary: Double? = null,
+    val count: Int = 0,
+)
+
+@Serializable
+data class WeeklyMetricStats(
+    val kind: String = "",
+    val label: String = "",
+    val unit: String = "",
+    val readingCount: Int = 0,
+    val avgValue: Double = 0.0,
+    val minValue: Double = 0.0,
+    val maxValue: Double = 0.0,
+    val latestValue: Double = 0.0,
+    val latestDate: String = "",
+    val latestContext: String = "",
+    val avgSecondary: Double? = null,
+    val minSecondary: Double? = null,
+    val maxSecondary: Double? = null,
+    val latestSecondary: Double? = null,
+    val deltaFromLastWeek: Double? = null,
+    val trend: String = "new",
+    val points: List<MetricDayPoint> = emptyList(),
+)
+
+@Serializable
 data class AppState(
     val mode: String = "offline",
     val today: String = "",
@@ -69,6 +173,12 @@ data class AppState(
     val medicinesToday: List<MedicineToday> = emptyList(),
     val appointments: List<Appointment> = emptyList(),
     val pending: List<PendingAction> = emptyList(),
+    val settings: UserSettingsDto = UserSettingsDto(),
+    val prescriptions: List<ScanRecord> = emptyList(),
+    val medicineHistory: List<MedicineHistoryEntry> = emptyList(),
+    val healthMetrics: List<HealthMetricEntry> = emptyList(),
+    val medicineDiscipline: MedicineDisciplineStats = MedicineDisciplineStats(),
+    val weeklyMetrics: List<WeeklyMetricStats> = emptyList(),
 )
 
 @Serializable
@@ -93,14 +203,126 @@ data class ScanMed(
     val dose: String = "",
     val times: List<String> = emptyList(),
     val instructions: String = "",
+    val durationDays: Int? = null,
     val confidence: String = "medium",
+    val timesPerDay: Int = times.size,
+    val confidenceScore: Int = 60,
+    val confidenceReason: String = "",
 )
 
 @Serializable
-data class ScanRecord(val doctor: String = "", val medicines: List<ScanMed> = emptyList())
+data class ScanRecord(
+    val id: String = "",
+    val doctor: String = "",
+    val issuedOn: String = "",
+    val notes: String = "",
+    val title: String = "",
+    val overallConfidence: String = "medium",
+    val confidenceScore: Int = 60,
+    val cautionNote: String = "",
+    val requiresConfirmation: Boolean = true,
+    val medicines: List<ScanMed> = emptyList(),
+)
 
 @Serializable
-data class ScanReply(val prescription: ScanRecord, val pending: PendingAction)
+data class ScanReply(
+    val prescription: ScanRecord,
+    val pending: PendingAction,
+    val overallConfidence: String = prescription.overallConfidence,
+    val overallConfidenceScore: Int = prescription.confidenceScore,
+    val cautionNote: String = prescription.cautionNote,
+    val requiresConfirmation: Boolean = prescription.requiresConfirmation,
+)
+
+@Serializable
+data class SavePrescriptionMed(
+    val name: String,
+    val dose: String = "",
+    val timesPerDay: Int = 1,
+    val times: List<String> = emptyList(),
+    val instructions: String = "",
+    val durationDays: Int? = 30,
+    val confidence: String = "manual",
+    val confidenceScore: Int? = null,
+)
+
+@Serializable
+data class SavePrescriptionRequest(
+    val prescriptionName: String = "",
+    val doctor: String = "",
+    val notes: String = "",
+    val pendingActionId: String? = null,
+    val scanConfidence: String = "manual",
+    val scanConfidenceScore: Int? = null,
+    val userVerified: Boolean = false,
+    val medicines: List<SavePrescriptionMed>,
+)
+
+@Serializable
+data class SavePrescriptionResponse(
+    val prescription: ScanRecord,
+    val added: List<String> = emptyList(),
+    val updated: List<String> = emptyList(),
+    val totalMedicines: Int = 0,
+)
+
+@Serializable
+data class ScannedHealthMetric(
+    val kind: String = "other",
+    val label: String,
+    val value: Double,
+    val secondaryValue: Double? = null,
+    val unit: String = "",
+    val context: String = "",
+    val confidence: String = "medium",
+    val confidenceScore: Int = 60,
+    val confidenceReason: String = "",
+)
+
+@Serializable
+data class ReportScanResponse(
+    val metrics: List<ScannedHealthMetric> = emptyList(),
+    val overallConfidence: String = "medium",
+    val overallConfidenceScore: Int = 60,
+    val cautionNote: String = "",
+    val requiresConfirmation: Boolean = true,
+    val notes: String = "",
+)
+
+@Serializable
+data class SaveMetricItem(
+    val kind: String = "other",
+    val label: String,
+    val value: Double,
+    val secondaryValue: Double? = null,
+    val unit: String = "",
+    val context: String = "",
+    val date: String = "",
+    val notes: String = "",
+    val confidence: String = "manual",
+    val confidenceScore: Int? = null,
+)
+
+@Serializable
+data class SaveMetricsRequest(
+    val source: String = "manual",
+    val scanConfidence: String = "manual",
+    val scanConfidenceScore: Int? = null,
+    val userVerified: Boolean = false,
+    val metrics: List<SaveMetricItem>,
+)
+
+@Serializable
+data class SaveMetricsResponse(
+    val saved: List<HealthMetricEntry> = emptyList(),
+    val totalMetrics: Int = 0,
+)
+
+@Serializable
+data class UpdateSettingsRequest(
+    val language: String? = null,
+    val speakSlower: Boolean? = null,
+)
 
 @Serializable
 data class TalkRequest(val text: String, val lang: String, val conversationId: String? = null)

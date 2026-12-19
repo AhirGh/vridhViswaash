@@ -95,15 +95,17 @@ class LanguageTest {
         client.post(path) { contentType(ContentType.Application.Json); setBody(body) }
 
     @Test
-    fun `the language endpoint saves en, hi or bn for the account and refuses anything else`() {
+    fun `the settings endpoint saves en, hi or bn for the account and refuses anything else`() {
         val store = newStore()
         app(store) {
-            assertEquals(HttpStatusCode.OK, postJson("/api/settings/language", """{"lang":"en"}""").status)
+            assertEquals(HttpStatusCode.OK, postJson("/api/settings", """{"language":"en"}""").status)
             assertEquals(Lang.EN, store.read().elder.language)
             val state = SaathiJson.parseToJsonElement(client.get("/api/state").bodyAsText()).jsonObject
             assertEquals("en", state["elder"]!!.jsonObject["language"]!!.jsonPrimitive.content)
-            assertEquals(HttpStatusCode.BadRequest, postJson("/api/settings/language", """{"lang":"fr"}""").status)
-            assertEquals(HttpStatusCode.BadRequest, postJson("/api/settings/language", "{}").status)
+            assertEquals(HttpStatusCode.BadRequest, postJson("/api/settings", """{"language":"fr"}""").status)
+            // No language given: nothing changes.
+            assertEquals(HttpStatusCode.OK, postJson("/api/settings", "{}").status)
+            assertEquals(Lang.EN, store.read().elder.language)
         }
         assertEquals(Lang.EN, store.read().elder.language)
     }

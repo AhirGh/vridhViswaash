@@ -15,9 +15,11 @@ import androidx.compose.ui.Modifier
 import app.saathi.elder.ui.AppViewModel
 import app.saathi.elder.ui.AppViewModel.Screen
 import app.saathi.elder.ui.AppViewModel.Stage
+import app.saathi.elder.ui.HealthMetricsScreen
 import app.saathi.elder.ui.HomeScreen
 import app.saathi.elder.ui.LiveScreen
 import app.saathi.elder.ui.LoginScreen
+import app.saathi.elder.ui.PrescriptionFormScreen
 import app.saathi.elder.ui.SaathiColors
 import app.saathi.elder.ui.SaathiTheme
 import app.saathi.elder.ui.ScanScreen
@@ -53,6 +55,8 @@ class MainActivity : ComponentActivity() {
                             Screen.TALK -> TalkScreen(vm)
                             Screen.LIVE -> LiveScreen(vm)
                             Screen.SCAN -> ScanScreen(vm)
+                            Screen.PRESCRIPTION_FORM -> PrescriptionFormScreen(vm)
+                            Screen.HEALTH_METRICS -> HealthMetricsScreen(vm)
                             Screen.SETTINGS -> SettingsScreen(vm)
                         }
                     }

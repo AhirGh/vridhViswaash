@@ -180,9 +180,12 @@ data class ScannedMedicine(
     val instructions: String = "",
     val durationDays: Int? = null,
     val confidence: String = "medium",
+    val timesPerDay: Int = times.size,
+    val confidenceScore: Int = 60,
+    val confidenceReason: String = "",
 )
 
-/** What the scan read, kept as a record of the paper. */
+/** What the scan or manual entry saved, kept as a record of the prescription. */
 @Serializable
 data class PrescriptionRecord(
     val id: String,
@@ -191,6 +194,12 @@ data class PrescriptionRecord(
     val issuedOn: String = "",
     val medicines: List<ScannedMedicine> = emptyList(),
     val notes: String = "",
+    val title: String = "",
+    val overallConfidence: String = "manual",
+    val confidenceScore: Int = 100,
+    val cautionNote: String = "",
+    val requiresConfirmation: Boolean = false,
+    val userVerified: Boolean = false,
 )
 
 @Serializable
@@ -282,6 +291,43 @@ data class Alert(
 )
 
 @Serializable
+data class MedicineHistoryEntry(
+    val id: String,
+    val name: String,
+    val dose: String = "",
+    val lastTimes: List<String> = emptyList(),
+    val lastInstructions: String = "",
+    val lastDurationDays: Int = 30,
+    /** manual, scan, taken or seed */
+    val source: String = "manual",
+    val firstSeenAt: String,
+    val lastUsedAt: String,
+    val prescriptionCount: Int = 1,
+    val totalDosesTaken: Int = 0,
+)
+
+@Serializable
+data class HealthMetricEntry(
+    val id: String,
+    /** IST date "YYYY-MM-DD" */
+    val date: String,
+    val at: String,
+    /** bp, blood_sugar, heart_rate, spo2, weight, temperature, hba1c or custom */
+    val kind: String,
+    val label: String,
+    val value: Double,
+    val secondaryValue: Double? = null,
+    val unit: String = "",
+    val context: String = "",
+    /** manual or report_scan */
+    val source: String = "manual",
+    /** manual, high, medium or low */
+    val confidence: String = "manual",
+    val confidenceScore: Int = 100,
+    val notes: String = "",
+)
+
+@Serializable
 class Db(
     var elder: Elder,
     var pharmacy: String,
@@ -300,6 +346,10 @@ class Db(
     /** What was said in live voice calls, newest first (kept so the family and Saathi can look back). */
     val voiceLog: MutableList<ChatMessage> = mutableListOf(),
     val prescriptions: MutableList<PrescriptionRecord> = mutableListOf(),
+    /** Every medicine & dosage ever prescribed, scanned, or taken — even once — for instant quick-add & audit. */
+    val medicineHistory: MutableList<MedicineHistoryEntry> = mutableListOf(),
+    /** Optional manual or report-scanned health checkup measurements (BP, sugar, etc.). */
+    val healthMetrics: MutableList<HealthMetricEntry> = mutableListOf(),
 )
 
 /** What the phone does after a turn. Serialized with "type": call, confirm, sos or done. */

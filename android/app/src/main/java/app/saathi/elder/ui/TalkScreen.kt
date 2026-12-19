@@ -68,7 +68,7 @@ fun TalkScreen(vm: AppViewModel) {
     var card by remember { mutableStateOf<PendingAction?>(null) }
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<S?>(if (speech.canListen()) null else S.NO_SPEECH) }
-    var slow by remember { mutableStateOf(false) }
+    var slow by remember { mutableStateOf(vm.state?.settings?.speakSlower ?: false) }
     var typed by remember { mutableStateOf("") }
     var conversationId by remember { mutableStateOf<String?>(null) }
     var lastReply by remember { mutableStateOf("") }
@@ -216,6 +216,7 @@ fun TalkScreen(vm: AppViewModel) {
                 (if (slow) S.SPEAK_NORMAL else S.SPEAK_SLOWER).text(lang), Modifier.weight(1f),
             ) {
                 slow = !slow
+                vm.updateSpeakSlower(slow)
                 if (lastReply.isNotEmpty()) scope.launch { status = Status.SPEAKING; speech.speak(lastReply, lang, if (slow) 0.75f else 0.95f); status = Status.IDLE }
             }
             BigButton(S.TALK_PERSON.text(lang), Modifier.weight(1f), enabled = family != null) { family?.let { Sos.dial(context, it.phone) } }

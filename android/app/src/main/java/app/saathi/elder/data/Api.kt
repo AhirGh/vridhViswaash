@@ -20,6 +20,9 @@ class ServerSettings(context: Context) {
     var langCode: String?
         get() = prefs.getString("lang", null)
         set(value) = prefs.edit().putString("lang", value).apply()
+    var cachedStateJson: String?
+        get() = prefs.getString("cached_state", null)
+        set(value) = prefs.edit().putString("cached_state", value).apply()
 
     companion object {
         const val DEFAULT_URL = "http://10.0.2.2:8787"
@@ -69,8 +72,18 @@ class SaathiApi(
     suspend fun scanPrescription(base64: String): ScanReply =
         SaathiJson.decodeFromString(call(post("/api/prescription/scan", SaathiJson.encodeToString(ScanRequest(base64)))))
 
-    /** Saves the language (en, hi or bn) with her account, so it follows her to a new phone. */
-    suspend fun setLanguage(code: String) { call(post("/api/settings/language", """{"lang":"$code"}""")) }
+    /** Saves a manual or reviewed/edited prescription & multi-time medication routine, re-arming reminders on refresh. */
+    suspend fun savePrescription(req: SavePrescriptionRequest): SavePrescriptionResponse =
+        SaathiJson.decodeFromString(call(post("/api/prescription/save", SaathiJson.encodeToString(req))))
+
+    suspend fun scanHealthReport(base64: String): ReportScanResponse =
+        SaathiJson.decodeFromString(call(post("/api/metrics/scan", SaathiJson.encodeToString(ScanRequest(base64)))))
+
+    suspend fun saveHealthMetrics(req: SaveMetricsRequest): SaveMetricsResponse =
+        SaathiJson.decodeFromString(call(post("/api/metrics/save", SaathiJson.encodeToString(req))))
+
+    suspend fun saveSettings(req: UpdateSettingsRequest): UserSettingsDto =
+        SaathiJson.decodeFromString(call(post("/api/settings", SaathiJson.encodeToString(req))))
 
     suspend fun confirm(id: String) { call(post("/api/actions/$id/confirm")) }
     suspend fun cancel(id: String) { call(post("/api/actions/$id/cancel")) }

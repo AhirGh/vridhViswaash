@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saathi · Glassmorphism System Overview (All 13 Screens)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   SAATHI GLASS v2 — Optical Depth & Glassmorphism System
+   Guided by ui-ux-pro-max (Accessibility #1, Glassmorphism + Depth Z-layers)
+   - L0: Vibrant calm mint/emerald mesh canvas (gives glass real refraction)
+   - L1: Translucent frosted cards (blur 20px, saturate 1.45, specular top rim)
+   - L2: Elevated hero card, floating dock & glowing orbs (multi-stop shadow)
+   - L3: Modal scrim + solid-frosted bottom sheets (WCAG AA/AAA legibility)
+   ===================================================================== */
+:root {
+  --font-display: 'Atkinson Hyperlegible', 'Noto Sans Bengali', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible', 'Noto Sans Bengali', 'Noto Sans Devanagari', system-ui, sans-serif;
+
+  /* Color tokens — high-contrast emerald on sunlit mint */
+  --ink: #0F2B23;
+  --ink-2: #24433A;
+  --mut: #3E5A50;        /* >6.8:1 contrast on white glass */
+  --subtle: #5B756B;     /* >4.7:1 contrast on white glass */
+  --emerald: #086747;    /* 6.9:1 on #FFFFFF */
+  --emerald-dark: #054932;
+  --emerald-mid: #10A174;
+  --emerald-bright: #19C28D;
+  --mint: #DDF3E8;
+  --mint-soft: #EEF8F3;
+  --mint-line: #B8DCC9;
+  --track: #D6E7DE;
+
+  --amber: #6F4112;      /* >7.2:1 on #FFF4E2 */
+  --amber-accent: #CC8419;
+  --amber-bg: #FFF4E2;
+  --amber-line: #E0BC86;
+
+  --red: #A81F18;        /* >6.6:1 on white */
+  --sos: #C62828;
+  --sos-edge: #8C1B15;
+  --red-bg: #FFF1EF;
+  --red-line: #E5A7A1;
+
+  /* Optical glass tokens (L1–L3) */
+  --glass-l1: linear-gradient(155deg, rgba(255,255,255,0.82) 0%, rgba(244,251,247,0.68) 100%);
+  --glass-l2: linear-gradient(155deg, rgba(255,255,255,0.92) 0%, rgba(240,250,245,0.78) 100%);
+  --glass-mint: linear-gradient(155deg, rgba(238,248,243,0.90) 0%, rgba(215,241,228,0.80) 100%);
+  --glass-amber: linear-gradient(155deg, rgba(255,250,240,0.92) 0%, rgba(255,239,212,0.82) 100%);
+  --glass-red: linear-gradient(155deg, rgba(255,246,244,0.93) 0%, rgba(255,233,229,0.84) 100%);
+  --glass-border: rgba(255,255,255,0.90);
+  --glass-edge: rgba(16,80,56,0.12);
+  --blur-md: blur(18px) saturate(1.45);
+  --blur-lg: blur(26px) saturate(1.55);
+
+  /* Layered emerald-tinted shadows (key + ambient + inner specular rim) */
+  --sh-l1:
+    0 1px 0 rgba(255,255,255,0.92) inset,
+    0 -1px 0 rgba(8,103,71,0.06) inset,
+    0 8px 22px -6px rgba(6,68,47,0.13),
+    0 2px 5px rgba(6,68,47,0.06);
+  --sh-l2:
+    0 1.5px 0 rgba(255,255,255,0.96) inset,
+    0 -1px 0 rgba(8,103,71,0.08) inset,
+    0 18px 38px -10px rgba(6,68,47,0.20),
+    0 5px 12px rgba(6,68,47,0.08);
+  --sh-orb:
+    0 2px 0 rgba(255,255,255,0.45) inset,
+    0 -4px 10px rgba(4,60,42,0.35) inset,
+    0 14px 28px -6px rgba(8,103,71,0.42);
+  --sh-btn:
+    0 1px 0 rgba(255,255,255,0.30) inset,
+    0 8px 18px -6px rgba(8,103,71,0.38);
+
+  --zoom: 0.78;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  color: #EAF7F0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 700px at 8% -5%, rgba(25,194,141,0.20), transparent 60%),
+    radial-gradient(1000px 650px at 95% 15%, rgba(16,161,116,0.18), transparent 62%),
+    radial-gradient(900px 700px at 50% 95%, rgba(125,221,176,0.12), transparent 60%),
+    linear-gradient(180deg, #071913 0%, #0A2018 48%, #071711 100%);
+  -webkit-font-smoothing: antialiased;
+}
+/* Subtle architectural dot grid on gallery stage */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(rgba(180,235,208,0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+button:focus-visible { outline: 3px solid #19C28D; outline-offset: 2px; }
+.i { width: 1em; height: 1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- Sticky Studio Toolbar ---------- */
+.toolbar {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 24px;
+  background: rgba(7, 25, 19, 0.78);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid rgba(184, 220, 201, 0.16);
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-right: 6px; }
+.brand-dot {
+  width: 24px; height: 24px; border-radius: 50%;
+  border: 2.5px solid #19C28D; display: grid; place-items: center;
+  box-shadow: 0 0 14px rgba(25,194,141,0.45);
+}
+.brand-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #19C28D; }
+.brand b { font-size: 16px; color: #fff; letter-spacing: -0.01em; }
+.brand span {
+  font-size: 12px; font-weight: 700; color: #8DE2BE;
+  background: rgba(25,194,141,0.14); border: 1px solid rgba(25,194,141,0.32);
+  padding: 2px 8px; border-radius: 99px;
+}
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-nav {
+  padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
+  color: #BFE0D0; background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10); transition: background .15s, color .15s, transform .12s;
+}
+.chip-nav:hover { background: rgba(255,255,255,0.13); color: #fff; }
+.chip-nav[aria-pressed="true"] { background: #10A174; color: #041710; border-color: #36D8A4; }
+
+.controls-r { display: flex; gap: 8px; margin-left: auto; align-items: center; flex-wrap: wrap; }
+.seg {
+  display: flex; background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 11px; padding: 3px;
+}
+.seg button { padding: 5px 11px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #BFE0D0; }
+.seg button[aria-pressed="true"] { background: #EAF7F0; color: #072219; }
+
+/* ---------- Wrapper + System Header Strip ---------- */
+.page { position: relative; z-index: 1; max-width: 1760px; margin: 0 auto; padding: 26px 24px 68px; }
+.hero-strip {
+  display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; align-items: stretch;
+  margin-bottom: 30px;
+}
+@media (max-width: 1020px) { .hero-strip { grid-template-columns: 1fr; } }
+.strip-card {
+  background: linear-gradient(145deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.03) 100%);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(205,240,222,0.16);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.14) inset, 0 16px 36px rgba(0,0,0,0.28);
+  border-radius: 24px; padding: 22px 24px;
+}
+.strip-card h1 { font-size: 28px; line-height: 1.2; color: #fff; margin-bottom: 8px; }
+.strip-card p { font-size: 15px; line-height: 1.55; color: #B8D9C8; max-width: 68ch; }
+.pill-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.ptag {
+  font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 99px;
+  color: #D9F5E8; background: rgba(25,194,141,0.13); border: 1px solid rgba(25,194,141,0.28);
+}
+
+/* Depth stack visual swatch */
+.depth-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+.dbox {
+  border-radius: 14px; padding: 12px 10px; font-size: 12px; line-height: 1.35;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.dbox b { font-size: 12px; }
+.dbox.l0 { background: linear-gradient(155deg, #F4FAF7, #DCEEE5); color: #0F2B23; border: 1px solid #C6DFD3; }
+.dbox.l1 { background: rgba(255,255,255,0.74); color: #0F2B23; border: 1px solid #fff; box-shadow: 0 8px 18px rgba(8,80,55,0.22); }
+.dbox.l2 { background: rgba(255,255,255,0.92); color: #0F2B23; border: 1px solid #fff; box-shadow: 0 14px 28px rgba(8,80,55,0.34); transform: translateY(-3px); }
+.dbox.l3 { background: #086747; color: #fff; border: 1px solid #35D49E; box-shadow: 0 18px 34px rgba(0,0,0,0.40); transform: translateY(-6px); }
+
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.sw-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #C7E3D5; background: rgba(0,0,0,0.22); padding: 4px 8px 4px 5px; border-radius: 8px; }
+.sw-dot { width: 14px; height: 14px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.35); }
+
+/* ---------- Section Headers & Board Grid ---------- */
+.group { margin-top: 34px; }
+.group.hidden { display: none; }
+.group-h {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px solid rgba(184,220,201,0.16);
+}
+.group-h h2 { font-size: 20px; color: #fff; display: flex; align-items: center; gap: 10px; }
+.group-h .badge-src {
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  padding: 3px 9px; border-radius: 99px;
+}
+.badge-mock { background: rgba(25,194,141,0.18); color: #8EF0C6; border: 1px solid rgba(25,194,141,0.35); }
+.badge-pr3  { background: rgba(255,196,92,0.18); color: #FFD98A; border: 1px solid rgba(255,196,92,0.40); }
+.badge-app  { background: rgba(130,196,255,0.18); color: #B8DEFF; border: 1px solid rgba(130,196,255,0.38); }
+.group-h span { font-size: 13px; color: #9CC2B0; }
+
+.board {
+  display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start;
+}
+body.compact .board { gap: 18px; }
+.slot { display: flex; flex-direction: column; gap: 10px; }
+.slot-cap {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 13px; font-weight: 700; color: #D7EFE3; padding: 0 6px;
+}
+.slot-cap small { font-size: 11px; font-weight: 700; color: #8FE5C0; background: rgba(25,194,141,0.14); padding: 2px 7px; border-radius: 99px; }
+.slot-cap small.pr3 { color: #FFD98A; background: rgba(255,196,92,0.16); }
+.slot-cap small.new { color: #B8DEFF; background: rgba(130,196,255,0.16); }
+
+/* Scaled device wrapper so layout reflow never breaks */
+.scaler {
+  width: calc(390px * var(--zoom));
+  height: calc(844px * var(--zoom));
+  position: relative;
+}
+.screen {
+  width: 390px; height: 844px;
+  transform: scale(var(--zoom)); transform-origin: top left;
+  position: relative; border-radius: 42px; overflow: hidden;
+  display: flex; flex-direction: column;
+  color: var(--ink);
+  /* L0 Atmospheric Mint-Emerald Mesh Canvas */
+  background:
+    radial-gradient(300px 260px at 96% 6%, rgba(14,175,122,0.30), transparent 72%),
+    radial-gradient(290px 300px at -4% 38%, rgba(103,222,169,0.42), transparent 70%),
+    radial-gradient(340px 280px at 88% 92%, rgba(25,181,140,0.30), transparent 70%),
+    radial-gradient(200px 180px at 22% 84%, rgba(255,244,210,0.55), transparent 75%),
+    linear-gradient(175deg, #F6FBF8 0%, #EBF5EF 52%, #E0EFE7 100%);
+  border: 6px solid #163329;
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,0.18),
+    0 28px 60px -14px rgba(0,0,0,0.55);
+}
+/* Subtle floating refraction spheres behind glass cards */
+.orb-bg { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(42px); z-index: 0; }
+.ob1 { width: 220px; height: 220px; right: -70px; top: 90px; background: #14B881; opacity: 0.28; }
+.ob2 { width: 200px; height: 200px; left: -70px; top: 360px; background: #64DFAC; opacity: 0.36; }
+.ob3 { width: 240px; height: 240px; right: -50px; bottom: 80px; background: #0E9F6E; opacity: 0.22; }
+.screen > *:not(.orb-bg):not(.scrim) { position: relative; z-index: 1; }
+
+/* Status & Gesture Chrome */
+.status { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 24px 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+.status .ic { display: flex; gap: 5px; align-items: center; }
+.gesture { height: 20px; flex: none; display: grid; place-items: center; }
+.gesture i { width: 108px; height: 4px; border-radius: 2px; background: rgba(15,43,35,0.72); display: block; }
+
+/* Frosted Glass Surface Classes */
+.g1 {
+  background: var(--glass-l1);
+  backdrop-filter: var(--blur-md); -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--sh-l1);
+}
+.g2 {
+  background: var(--glass-l2);
+  backdrop-filter: var(--blur-lg); -webkit-backdrop-filter: var(--blur-lg);
+  border: 1px solid rgba(255,255,255,0.94);
+  box-shadow: var(--sh-l2);
+}
+.g-mint {
+  background: var(--glass-mint);
+  backdrop-filter: var(--blur-md); -webkit-backdrop-filter: var(--blur-md);
+  border: 1px solid var(--mint-line);
+  box-shadow: var(--sh-l1);
+}
+.g-amber {
+  background: var(--glass-amber);
+  backdrop-filter: var(--blur-md); -webkit-backdrop-filter: var(--blur-md);
+  border: 1.5px solid var(--amber-line);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.9) inset, 0 8px 20px -6px rgba(111,65,18,0.16);
+}
+.g-red {
+  background: var(--glass-red);
+  backdrop-filter: var(--blur-md); -webkit-backdrop-filter: var(--blur-md);
+  border: 1.5px solid var(--red-line);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.9) inset, 0 8px 20px -6px rgba(168,31,24,0.16);
+}
+
+/* Top Bar */
+.topbar {
+  flex: none;
+  background: rgba(246, 251, 248, 0.80);
+  backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  border-bottom: 1px solid rgba(16,80,56,0.10);
+}
+.head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 18px 11px; }
+.head h3 { font-size: 25px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+.head small { display: block; font-size: 13px; color: var(--mut); font-weight: 400; margin-top: 2px; }
+.hdr-pill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 13px;
+  border-radius: 99px; font-size: 14px; font-weight: 700; color: var(--emerald-dark);
+}
+.iconbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; color: var(--ink); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 50px; padding: 0 14px; border-radius: 17px;
+  font-size: 15px; font-weight: 700; transition: transform .12s;
+}
+.btn.primary {
+  background: linear-gradient(170deg, #10A174 0%, #086747 100%);
+  color: #fff; box-shadow: var(--sh-btn);
+}
+.btn.soft {
+  background: rgba(255,255,255,0.86); color: var(--emerald-dark);
+  border: 1px solid rgba(16,80,56,0.14);
+  box-shadow: 0 1px 0 #fff inset, 0 4px 10px rgba(8,80,55,0.08);
+}
+.btn.danger {
+  background: linear-gradient(170deg, #D93832 0%, #A81F18 100%);
+  color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,0.28) inset, 0 8px 18px -6px rgba(168,31,24,0.40);
+}
+.btn.sm { min-height: 42px; font-size: 14px; border-radius: 14px; padding: 0 12px; }
+.row2 { display: flex; gap: 9px; }
+.row2 > * { flex: 1; }
+
+/* Floating 4-Tab Glass Dock (L2) */
+.tabwrap { padding: 4px 12px 6px; flex: none; }
+.tabs {
+  display: flex; gap: 4px; padding: 5px; border-radius: 28px;
+  background: linear-gradient(160deg, rgba(255,255,255,0.88), rgba(242,250,246,0.78));
+  backdrop-filter: blur(26px) saturate(1.6); -webkit-backdrop-filter: blur(26px) saturate(1.6);
+  border: 1px solid rgba(255,255,255,0.95);
+  box-shadow: var(--sh-l2);
+}
+.tab {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 54px; padding: 5px 2px; border-radius: 22px; font-size: 12.5px; font-weight: 700; color: var(--mut);
+}
+.tab .i { font-size: 20px; }
+.tab.on {
+  background: linear-gradient(170deg, #0E8F66, #06573C);
+  color: #fff;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.3) inset, 0 6px 14px -4px rgba(8,103,71,0.45);
+}
+
+/* Scroll bodies */
+.body { flex: 1; min-height: 0; overflow: hidden; padding: 12px 15px; display: flex; flex-direction: column; gap: 11px; }
+.card { border-radius: 22px; padding: 13px 14px; display: flex; flex-direction: column; gap: 8px; }
+.card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; color: var(--emerald-dark); }
+.card-h span.l { display: flex; align-items: center; gap: 6px; }
+.sec { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.sec small { font-size: 12.5px; font-weight: 400; color: var(--mut); }
+
+/* ---------- Screen-specific components ---------- */
+/* Hero Square Talk Card */
+.hero-card {
+  border-radius: 36px; padding: 22px 16px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; position: relative; overflow: hidden;
+  flex: 1 1 auto; min-height: 280px;
+}
+.hero-card::before {
+  content: ""; position: absolute; width: 230px; height: 230px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(25,194,141,0.34) 0%, rgba(25,194,141,0) 70%);
+  top: 12px; left: 50%; transform: translateX(-50%); pointer-events: none;
+}
+.halo {
+  width: 134px; height: 134px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(165deg, rgba(255,255,255,0.98), rgba(235,248,241,0.88));
+  border: 1.5px solid #fff;
+  box-shadow: 0 1px 0 #fff inset, 0 14px 32px rgba(8,103,71,0.22), 0 0 0 8px rgba(25,194,141,0.09);
+  position: relative;
+}
+.mic-orb {
+  width: 102px; height: 102px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(165deg, #19C28D 0%, #0E9F6E 45%, #055A3E 100%);
+  color: #fff; font-size: 44px; box-shadow: var(--sh-orb);
+}
+.mic-orb.sm { width: 66px; height: 66px; font-size: 30px; }
+.halo.sm { width: 88px; height: 88px; }
+.mic-orb.off { background: linear-gradient(165deg, #B5C7BE, #8FA49A); box-shadow: 0 4px 12px rgba(15,43,35,0.14); }
+.hero-card h4 { font-size: 24px; font-weight: 700; position: relative; }
+.hero-card p { font-size: 15px; color: var(--mut); position: relative; }
+.typepill {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 18px;
+  border-radius: 99px; font-size: 15px; font-weight: 700; color: var(--emerald);
+  background: rgba(255,255,255,0.92); border: 1px solid var(--mint-line);
+  box-shadow: 0 1px 0 #fff inset, 0 5px 14px rgba(8,103,71,0.10); position: relative;
+}
+
+/* Home quick pills & SOS */
+.qpill {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 0 10px; border-radius: 17px;
+  font-size: 14px; font-weight: 700; color: var(--emerald-dark);
+}
+.sos-bar {
+  position: relative; overflow: hidden; min-height: 56px; border-radius: 26px;
+  background: linear-gradient(170deg, #D93832 0%, #B71C1C 100%);
+  border: 1px solid var(--sos-edge); color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  font-size: 15.5px; font-weight: 700;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.32) inset, 0 12px 24px -6px rgba(183,28,28,0.45);
+}
+.sos-bar .lbl { display: flex; align-items: center; gap: 8px; }
+.sos-bar .trk { width: 84%; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.32); overflow: hidden; }
+.sos-bar .trk i { display: block; width: 32%; height: 100%; background: #fff; border-radius: 2px; }
+
+/* Dose / Alarm chips & badges */
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 10px; font-size: 13px; font-weight: 700; }
+.chip.ok { background: var(--mint); color: var(--emerald-dark); }
+.chip.warn { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-line); }
+.chip.err { background: #FFE2DF; color: var(--red); border: 1px solid var(--red-line); }
+
+.alarm-row { display: flex; align-items: center; gap: 10px; border-radius: 20px; padding: 11px 12px; }
+.tbox {
+  min-width: 76px; text-align: center; padding: 8px 6px; border-radius: 13px;
+  background: rgba(255,255,255,0.92); border: 1px solid rgba(16,80,56,0.12);
+  font-size: 13.5px; font-weight: 700; color: var(--amber);
+}
+.edit-mini {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 52px; min-height: 46px; border-radius: 13px; font-size: 12px; font-weight: 700;
+  color: var(--emerald-dark); background: rgba(255,255,255,0.88); border: 1px solid rgba(16,80,56,0.14);
+}
+.bar { height: 9px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; }
+
+/* Timeline */
+.tl-item { display: flex; gap: 11px; align-items: flex-start; }
+.tl-dot { width: 28px; height: 28px; border-radius: 50%; background: var(--emerald); color: #fff; display: grid; place-items: center; font-size: 15px; flex: none; box-shadow: 0 4px 10px rgba(8,103,71,0.3); }
+
+/* Waveform (Live Talk) */
+.wave { display: flex; gap: 4px; align-items: center; height: 34px; }
+.wave b { width: 5px; border-radius: 3px; background: #fff; height: 12px; animation: eq 1s ease-in-out infinite; }
+.wave b:nth-child(2) { animation-delay: -.2s; } .wave b:nth-child(3) { animation-delay: -.45s; }
+.wave b:nth-child(4) { animation-delay: -.7s; } .wave b:nth-child(5) { animation-delay: -.1s; }
+@keyframes eq { 0%,100% { height: 10px; } 50% { height: 30px; } }
+@media (prefers-reduced-motion: reduce) { .wave b { animation: none; height: 22px; } }
+@media (prefers-reduced-transparency: reduce) { .g1, .g2, .g-mint, .g-amber, .g-red, .tabs, .topbar { background: #FFFFFF; backdrop-filter: none; -webkit-backdrop-filter: none; } .toolbar { background: #071913; backdrop-filter: none; -webkit-backdrop-filter: none; } }
+
+.stpill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px;
+  background: var(--mint-soft); border: 1px solid var(--mint-line);
+  font-size: 13.5px; font-weight: 700; color: var(--emerald-dark);
+}
+.stpill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #16986A; }
+.stpill.off::before { background: #8BA397; }
+
+.bubble { padding: 10px 13px; border-radius: 18px; font-size: 14.5px; line-height: 1.45; max-width: 90%; }
+.bubble small { display: block; font-size: 11.5px; font-weight: 700; color: var(--emerald); margin-bottom: 2px; }
+.bubble.s { align-self: flex-start; border-bottom-left-radius: 7px; }
+.bubble.u { align-self: flex-end; border-bottom-right-radius: 7px; }
+
+.sw { width: 48px; height: 28px; border-radius: 14px; background: var(--emerald); position: relative; flex: none; }
+.sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.22); }
+
+/* People */
+.pav {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(155deg, #EBF8F1, #C9EAD9);
+  border: 1.5px solid #fff; color: var(--emerald-dark); font-size: 18px; font-weight: 700; flex: none;
+  box-shadow: 0 6px 14px rgba(8,103,71,0.14);
+}
+
+/* Form inputs & chips */
+.inp {
+  min-height: 44px; border-radius: 13px; padding: 0 12px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: rgba(255,255,255,0.92); border: 1px solid rgba(16,80,56,0.20);
+  font-size: 14px; color: var(--ink);
+  box-shadow: 0 1px 2px rgba(8,80,55,0.05) inset;
+}
+.inp span.ph { color: var(--subtle); }
+.inp-lbl { font-size: 12px; font-weight: 700; color: var(--mut); margin-bottom: 3px; }
+.pchip {
+  flex: 1; min-height: 36px; border-radius: 11px; display: grid; place-items: center;
+  font-size: 12.5px; font-weight: 700; color: var(--ink);
+  background: rgba(255,255,255,0.88); border: 1px solid rgba(16,80,56,0.16);
+}
+.pchip.on { background: var(--mint); color: var(--emerald-dark); border-color: var(--emerald); }
+
+/* 7-day discipline bars */
+.chart7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; align-items: end; padding-top: 6px; }
+.c7 { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; color: var(--mut); font-weight: 700; }
+.c7-trk { width: 22px; height: 58px; border-radius: 9px; background: var(--track); border: 1px solid rgba(255,255,255,0.8); display: flex; align-items: flex-end; overflow: hidden; }
+.c7-trk i { display: block; width: 100%; border-radius: 8px; }
+
+/* Settings */
+.perm-row { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; gap: 6px; }
+
+/* Overlay switcher frame */
+.ov-tabs { display: flex; gap: 6px; padding: 10px 14px 0; flex-wrap: wrap; }
+.ov-tab {
+  font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 99px;
+  color: var(--emerald-dark); background: rgba(255,255,255,0.85); border: 1px solid rgba(16,80,56,0.16);
+}
+.ov-tab.on { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+.scrim-box {
+  position: relative; flex: 1; margin: 10px 12px 12px; border-radius: 28px; overflow: hidden;
+  background: rgba(15,43,35,0.48); backdrop-filter: blur(8px);
+  display: flex; align-items: flex-end; padding: 12px;
+}
+.sheet-card {
+  width: 100%; border-radius: 26px; padding: 18px 16px; display: flex; flex-direction: column; gap: 11px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.97), rgba(245,251,248,0.95));
+  border: 1px solid #fff;
+  box-shadow: 0 -10px 30px rgba(0,0,0,0.22), 0 1px 0 #fff inset;
+}
+.pin-dots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+.pin-dots b { height: 50px; border-radius: 14px; border: 1.5px solid var(--mint-line); background: #fff; display: grid; place-items: center; font-size: 24px; color: var(--emerald); }
+.stepper-ui { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.stepper-ui button { width: 52px; height: 52px; border-radius: 17px; background: #fff; border: 1.5px solid var(--emerald); color: var(--emerald); font-size: 26px; font-weight: 700; display: grid; place-items: center; }
+.stepper-ui output { font-size: 38px; font-weight: 700; color: var(--ink); min-width: 72px; text-align: center; }
+
+/* Ring Alarm */
+.ring-clock { font-size: 42px; font-weight: 700; color: var(--emerald); background: var(--mint); border: 1px solid var(--mint-line); padding: 8px 22px; border-radius: 20px; }
+
+/* Welcome illustration */
+.welcome-art {
+  flex: 1; display: grid; place-items: center; position: relative;
+}
+.welcome-emblem {
+  width: 156px; height: 156px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(155deg, rgba(255,255,255,0.92), rgba(219,243,231,0.72));
+  border: 2px solid #fff;
+  box-shadow: 0 24px 50px rgba(8,103,71,0.22), 0 0 0 18px rgba(25,194,141,0.09);
+  color: var(--emerald); font-size: 64px;
+}
+.lang-seg { display: flex; gap: 4px; padding: 4px; border-radius: 16px; }
+.lang-seg span { flex: 1; text-align: center; padding: 10px 4px; border-radius: 12px; font-size: 14px; font-weight: 700; color: var(--mut); }
+.lang-seg span.on { background: var(--emerald); color: #fff; box-shadow: 0 4px 10px rgba(8,103,71,0.3); }
+
+/* Footnote */
+.foot { margin-top: 40px; text-align: center; font-size: 13px; color: #8BB6A1; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="kb" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+    <symbol id="pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></symbol>
+    <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9 12h6M12 9v6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.11 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+    <symbol id="warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></symbol>
+    <symbol id="note" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+    <symbol id="user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+    <symbol id="retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="sb-sig" viewBox="0 0 16 12"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3H9zM13 11h2V0h-2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="sb-wifi" viewBox="0 0 24 18"><path d="M2 6a15 15 0 0 1 20 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6 10.5a9 9 0 0 1 12 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="sb-bat" viewBox="0 0 26 14"><rect x="1" y="1" width="21" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="3.5" width="14" height="7" rx="1.5" fill="currentColor" stroke="none"/><rect x="23" y="5" width="2" height="4" rx="1" fill="currentColor" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<header class="toolbar">
+  <div class="brand">
+    <i class="brand-dot"></i>
+    <b>Saathi · Glass v2 Overview</b>
+    <span>ui-ux-pro-max</span>
+  </div>
+  <nav class="chips" aria-label="Filter screen groups">
+    <button class="chip-nav" data-filter="all" aria-pressed="true">All 13</button>
+    <button class="chip-nav" data-filter="core" aria-pressed="false">Core Tabs (4)</button>
+    <button class="chip-nav" data-filter="voice" aria-pressed="false">Voice &amp; Scan (3)</button>
+    <button class="chip-nav" data-filter="pr3" aria-pressed="false">PR #3 Added (2)</button>
+    <button class="chip-nav" data-filter="auth" aria-pressed="false">Onboarding &amp; Alarm (3)</button>
+    <button class="chip-nav" data-filter="sheets" aria-pressed="false">Safety Sheets (1)</button>
+  </nav>
+  <div class="controls-r">
+    <div class="seg" role="group" aria-label="Board zoom">
+      <button id="z-comfy" aria-pressed="true">Comfort</button>
+      <button id="z-all" aria-pressed="false">Fit All</button>
+    </div>
+    <div class="seg" role="group" aria-label="Preview language">
+      <button id="l-en" aria-pressed="true">EN</button>
+      <button id="l-bn" aria-pressed="false">বাংলা</button>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <!-- System & Depth Strip -->
+  <section class="hero-strip">
+    <div class="strip-card">
+      <h1>One-Page Saathi Glassmorphism System</h1>
+      <p>Every screen in the real Android app — including the original mockup tabs <strong>plus</strong> the un-mocked PR #3 screens (Prescription Form &amp; Health Metrics), Onboarding, Full-Screen Alarm, and interactive safety sheets — unified with 4-layer optical depth, specular top rims, emerald-tinted shadows, and WCAG AA/AAA readability.</p>
+      <div class="pill-tags">
+        <span class="ptag">Atkinson Hyperlegible + Noto Sans Bengali</span>
+        <span class="ptag">6.9:1 Emerald Contrast</span>
+        <span class="ptag">48dp+ Touch Targets</span>
+        <span class="ptag">Reduced Motion &amp; Transparency Ready</span>
+      </div>
+    </div>
+    <div class="strip-card">
+      <div style="font-size:13px;font-weight:700;color:#8EF0C6;letter-spacing:.04em;text-transform:uppercase;">4-Layer Glass Depth Stack</div>
+      <div class="depth-grid">
+        <div class="dbox l0"><b>L0 · Mesh</b><span>Mint-emerald ambient light</span></div>
+        <div class="dbox l1"><b>L1 · Frosted</b><span>blur(18px) + specular rim</span></div>
+        <div class="dbox l2"><b>L2 · Floating</b><span>Hero card &amp; 4-tab dock</span></div>
+        <div class="dbox l3"><b>L3 · Focus</b><span>Active pills &amp; CTAs</span></div>
+      </div>
+      <div class="swatches">
+        <span class="sw-item"><i class="sw-dot" style="background:#086747"></i>#086747</span>
+        <span class="sw-item"><i class="sw-dot" style="background:#10A174"></i>#10A174</span>
+        <span class="sw-item"><i class="sw-dot" style="background:#DDF3E8"></i>#DDF3E8</span>
+        <span class="sw-item"><i class="sw-dot" style="background:#0F2B23"></i>#0F2B23</span>
+        <span class="sw-item"><i class="sw-dot" style="background:#CC8419"></i>#CC8419</span>
+        <span class="sw-item"><i class="sw-dot" style="background:#C62828"></i>#C62828</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GROUP 1: CORE TABS ============ -->
+  <section class="group" data-group="core">
+    <div class="group-h">
+      <h2>1 · Core Navigation Tabs <span class="badge-src badge-mock">From Mockup + Live Data</span></h2>
+      <span>Persistent floating L2 glass dock · hidden automatically inside calls &amp; forms</span>
+    </div>
+    <div class="board">
+
+      <!-- 1. HOME -->
+      <article class="slot">
+        <div class="slot-cap"><span>01 · Home</span><small>L2 Hero + SOS</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+          <div style="padding:4px 20px 6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-size:13.5px;color:var(--mut);" data-t="greet">Good morning · Sun, 20 Dec</div>
+              <div style="font-size:29px;font-weight:700;line-height:1.15;">Kamala</div>
+            </div>
+            <span class="chip ok" style="font-size:12px;">Dr. Sen · 10:30</span>
+          </div>
+          <div class="body" style="padding-top:4px;gap:11px;">
+            <div class="hero-card g2">
+              <div class="halo"><div class="mic-orb"><svg class="i"><use href="#mic"/></svg></div></div>
+              <h4 data-t="talk_saathi">Talk to Saathi</h4>
+              <p data-t="say_what">Say what you need.</p>
+              <div class="typepill"><svg class="i" style="font-size:18px"><use href="#kb"/></svg><span data-t="type_instead">Type instead</span></div>
+            </div>
+            <div class="card g-amber">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="chip warn"><svg class="i" style="font-size:13px"><use href="#clock"/></svg>8:00 AM</span>
+                <b style="font-size:14px;color:var(--amber);" data-t="due_now">Due now</b>
+              </div>
+              <div style="font-size:15px;font-weight:700;">Amlodipine 5&nbsp;mg, Metformin 500&nbsp;mg</div>
+              <div class="row2">
+                <button class="btn primary sm"><svg class="i"><use href="#check"/></svg><span data-t="taken">Taken</span></button>
+                <button class="btn soft sm"><svg class="i"><use href="#clock"/></svg><span data-t="later">Later</span></button>
+              </div>
+            </div>
+            <div class="row2">
+              <div class="qpill g1"><svg class="i" style="color:var(--emerald);font-size:18px"><use href="#note"/></svg><span data-t="rx_short">Rx Routine</span></div>
+              <div class="qpill g1"><svg class="i" style="color:var(--emerald);font-size:18px"><use href="#heart"/></svg><span>Health · 88%</span></div>
+            </div>
+            <div class="sos-bar">
+              <div class="lbl"><svg class="i" style="font-size:19px"><use href="#shield"/></svg><span data-t="sos">Hold 3 seconds for help</span></div>
+              <div class="trk"><i></i></div>
+            </div>
+          </div>
+          <div class="tabwrap" data-tabs="0"></div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 2. MEDICINES -->
+      <article class="slot">
+        <div class="slot-cap"><span>02 · Medicines</span><small>New Tab</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><h3 data-t="meds">Medicines</h3><button class="hdr-pill g1"><svg class="i"><use href="#scan"/></svg><span data-t="scan">Scan</span></button></div>
+          </div>
+          <div class="body">
+            <div class="card g-red">
+              <div style="display:flex;gap:9px;align-items:flex-start;">
+                <svg class="i" style="font-size:21px;color:var(--red);margin-top:2px"><use href="#warn"/></svg>
+                <div><b style="font-size:15.5px;">Amlodipine 5&nbsp;mg running low</b><div style="font-size:13px;color:var(--red);">4 days left (4 tablets)</div></div>
+              </div>
+              <div class="row2">
+                <button class="btn primary sm"><svg class="i"><use href="#cart"/></svg>Order refill</button>
+                <button class="btn soft sm">Update stock</button>
+              </div>
+            </div>
+            <div class="sec"><span>Upcoming alarms</span><small>2 remaining</small></div>
+            <div class="alarm-row g-amber">
+              <div class="tbox">8:00 AM</div>
+              <div style="flex:1;min-width:0;"><b style="font-size:14px;">Amlodipine, Metformin</b><div style="font-size:12.5px;font-weight:700;color:var(--amber);">Due now</div></div>
+              <button class="btn primary sm" style="min-height:40px;padding:0 11px;">Taken</button>
+            </div>
+            <div class="alarm-row g1">
+              <div class="tbox">8:00 PM</div>
+              <div style="flex:1;min-width:0;"><b style="font-size:14px;">Metformin 500&nbsp;mg</b><div style="font-size:12.5px;font-weight:700;color:var(--emerald);">Alarm on</div></div>
+              <button class="edit-mini"><svg class="i" style="font-size:16px"><use href="#gear"/></svg>Edit</button>
+            </div>
+            <div class="sec"><span>Taken today</span><small>Timeline</small></div>
+            <div class="card g1">
+              <div class="tl-item"><div class="tl-dot"><svg class="i"><use href="#check"/></svg></div><div><b style="font-size:14px;">Calcium + Vitamin D3</b><div style="font-size:12.5px;color:var(--mut);">Yesterday · 1:04 PM</div></div></div>
+            </div>
+            <div class="sec"><span>Stock</span><small>30-day estimate</small></div>
+            <div class="card g1" style="gap:7px;">
+              <div style="display:flex;justify-content:space-between;font-size:14px;"><b>Metformin 500&nbsp;mg</b><span style="color:var(--mut);">40 tablets</span></div>
+              <div class="bar"><i style="width:67%;background:linear-gradient(90deg,#10A174,#19C28D);"></i></div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mut);"><span>20 / 30 days</span><span>2/day</span></div>
+            </div>
+            <button class="btn soft sm" style="width:100%;"><svg class="i"><use href="#note"/></svg>Open prescription &amp; routine form</button>
+          </div>
+          <div class="tabwrap" data-tabs="1"></div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 3. PEOPLE -->
+      <article class="slot">
+        <div class="slot-cap"><span>03 · People &amp; Doctor</span><small>New Tab</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><h3 data-t="people">People</h3></div>
+          </div>
+          <div class="body">
+            <div class="sec"><span>Your care circle</span><small>Tap to call</small></div>
+            <div class="g1" style="border-radius:22px;padding:12px;display:flex;align-items:center;gap:11px;">
+              <div class="pav">A</div>
+              <div style="flex:1;"><b style="font-size:16px;">Arjun <span class="chip err" style="padding:1px 7px;font-size:11px;">Emergency</span></b><div style="font-size:13px;color:var(--mut);">Son · primary contact</div></div>
+              <button class="btn primary sm"><svg class="i"><use href="#phone"/></svg>Call</button>
+            </div>
+            <div class="g1" style="border-radius:22px;padding:12px;display:flex;align-items:center;gap:11px;">
+              <div class="pav">M</div>
+              <div style="flex:1;"><b style="font-size:16px;">Mrs. Das</b><div style="font-size:13px;color:var(--mut);">Neighbour</div></div>
+              <button class="btn primary sm"><svg class="i"><use href="#phone"/></svg>Call</button>
+            </div>
+            <div class="g1" style="border-radius:22px;padding:12px;display:flex;align-items:center;gap:11px;">
+              <div class="pav">R</div>
+              <div style="flex:1;"><b style="font-size:16px;">Rahul</b><div style="font-size:13px;color:var(--mut);">Care responder</div></div>
+              <button class="btn primary sm"><svg class="i"><use href="#phone"/></svg>Call</button>
+            </div>
+            <button class="btn soft sm" style="width:100%;"><svg class="i"><use href="#plus"/></svg>Add person</button>
+            <div class="sec" style="margin-top:4px;"><span>See a doctor</span></div>
+            <div class="card g2">
+              <div class="card-h"><span class="l"><svg class="i"><use href="#heart"/></svg>Your doctor</span></div>
+              <div class="g-mint" style="border-radius:14px;padding:10px 12px;">
+                <b style="font-size:15px;">Dr. Sen</b>
+                <div style="font-size:12.5px;color:var(--mut);">General physician · Salt Lake</div>
+                <div style="font-size:13px;font-weight:700;color:var(--emerald-dark);margin-top:3px;">Sun, 20 Dec · 10:30 AM</div>
+              </div>
+              <div class="row2">
+                <button class="btn primary sm">Book visit</button>
+                <button class="btn soft sm"><svg class="i"><use href="#mic"/></svg>Ask Saathi</button>
+              </div>
+            </div>
+          </div>
+          <div class="tabwrap" data-tabs="2"></div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 4. SETTINGS -->
+      <article class="slot">
+        <div class="slot-cap"><span>04 · Settings</span><small>PIN Protected</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><h3 data-t="settings">Settings</h3></div>
+          </div>
+          <div class="body">
+            <div class="card g1">
+              <div class="card-h"><span class="l"><svg class="i"><use href="#user"/></svg>Account</span></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div><b style="font-size:16px;">Kamala Roy</b><div style="font-size:13px;color:var(--mut);">kamala@example.com</div></div>
+                <button class="btn soft sm" style="border-color:var(--emerald);min-height:40px;">Sign out</button>
+              </div>
+            </div>
+            <div class="card g1">
+              <div class="card-h"><span class="l"><svg class="i"><use href="#globe"/></svg>Language</span></div>
+              <div class="inp" style="font-weight:700;color:var(--emerald-dark);"><span>English · বাংলা · हिन्दी</span><svg class="i"><use href="#down"/></svg></div>
+              <div style="font-size:12px;color:var(--mut);">All 3 languages active &amp; synced to account.</div>
+            </div>
+            <div class="card g1">
+              <div class="card-h"><span class="l"><svg class="i"><use href="#bell"/></svg>Reminders</span></div>
+              <p style="font-size:13px;color:var(--mut);line-height:1.45;">Alarms ring even when the app is closed. Set battery to “No restrictions”.</p>
+              <div class="perm-row"><span>Alarm permission</span><span class="chip ok">OK</span></div>
+              <div class="perm-row"><span>Battery limit</span><span class="chip warn">Needs setup</span></div>
+              <button class="btn primary sm"><svg class="i"><use href="#bell"/></svg>Set alarms now</button>
+              <button class="btn soft sm">Try the ringing screen</button>
+            </div>
+            <div class="card g1">
+              <div class="card-h"><span class="l"><svg class="i"><use href="#lock"/></svg>For family members</span></div>
+              <div class="inp" style="font-weight:700;"><span>Server setup · PIN required</span><svg class="i"><use href="#right"/></svg></div>
+            </div>
+          </div>
+          <div class="tabwrap" data-tabs="3"></div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ GROUP 2: VOICE & SCAN ============ -->
+  <section class="group" data-group="voice">
+    <div class="group-h">
+      <h2>2 · Voice, Fallback &amp; Scan Flows <span class="badge-src badge-mock">Tab Bar Hidden</span></h2>
+      <span>Focused single-task frosted chrome so elders never lose their place mid-action</span>
+    </div>
+    <div class="board">
+
+      <!-- 5. LIVE TALK -->
+      <article class="slot">
+        <div class="slot-cap"><span>05 · Live Talk</span><small>Animated Orb</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><h3>Live talk</h3><div style="display:flex;gap:8px;align-items:center;"><span class="chip ok">EN</span><button class="iconbtn g1"><svg class="i"><use href="#x"/></svg></button></div></div>
+          </div>
+          <div class="body">
+            <div class="card g2" style="align-items:center;padding:16px 14px;border-radius:28px;">
+              <div class="halo sm"><div class="mic-orb sm"><div class="wave"><b></b><b></b><b></b><b></b><b></b></div></div></div>
+              <span class="stpill">Saathi is speaking</span>
+              <span style="font-size:12.5px;color:var(--mut);">Tap card to pause</span>
+            </div>
+            <div class="sec" style="font-size:13.5px;color:var(--mut);">Conversation</div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+              <div class="bubble u g-mint"><small>You</small>Book Dr. Sen tomorrow morning.</div>
+              <div class="bubble s g1"><small>Saathi</small>I found a free slot tomorrow at 10:30 AM. Shall I book it?</div>
+              <div class="card g-mint" style="gap:9px;margin-top:4px;">
+                <span style="font-size:12px;font-weight:700;color:var(--emerald);">Waiting for your yes</span>
+                <b style="font-size:14.5px;line-height:1.4;">Book Dr. Sen (General) · Sun 10:30 AM · Salt Lake · ₹500</b>
+                <div class="row2"><button class="btn primary sm">Yes, do it</button><button class="btn soft sm">No</button></div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px;">
+              <span style="font-size:14px;color:var(--mut);font-weight:700;">Reduce background noise</span>
+              <div class="sw"></div>
+            </div>
+            <button class="btn soft" style="width:100%;">End call</button>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 6. INTERRUPTED / TYPED TALK -->
+      <article class="slot">
+        <div class="slot-cap"><span>06 · Interrupted / Typed</span><small>Fallback Flow</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><h3>Talk to Saathi</h3><button class="iconbtn g1"><svg class="i"><use href="#x"/></svg></button></div>
+          </div>
+          <div class="body">
+            <div class="card g1" style="align-items:center;padding:12px;border-radius:26px;">
+              <div class="halo sm" style="width:74px;height:74px;"><div class="mic-orb sm off" style="width:54px;height:54px;font-size:24px;"><svg class="i"><use href="#mic"/></svg></div></div>
+              <span class="stpill off">Speech stopped</span>
+            </div>
+            <div class="card g-amber" style="flex-direction:row;gap:9px;align-items:flex-start;padding:11px 12px;">
+              <svg class="i" style="font-size:20px;color:var(--amber);margin-top:2px"><use href="#warn"/></svg>
+              <div><b style="font-size:14.5px;color:var(--amber);">Connection interrupted</b><div style="font-size:12.5px;color:var(--amber);">Try again, or type your message below.</div></div>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px;">
+              <div class="bubble s g1"><small>Saathi</small>I can't open YouTube right now, but I can call Arjun for you.
+                <button class="btn primary sm" style="width:100%;margin-top:8px;"><svg class="i"><use href="#phone"/></svg>Call Arjun</button>
+              </div>
+            </div>
+            <div class="g2" style="border-radius:22px;padding:7px;display:flex;gap:8px;align-items:center;">
+              <div class="mic-orb sm" style="width:46px;height:46px;font-size:20px;box-shadow:var(--sh-btn);"><svg class="i"><use href="#mic"/></svg></div>
+              <div class="inp" style="flex:1;min-height:44px;"><span class="ph">Or type here…</span></div>
+              <div style="width:42px;height:42px;border-radius:50%;background:var(--emerald);color:#fff;display:grid;place-items:center;"><svg class="i"><use href="#send"/></svg></div>
+            </div>
+            <div class="row2">
+              <button class="btn soft sm">Speak slower</button>
+              <button class="btn primary sm"><svg class="i"><use href="#retry"/></svg>Start again</button>
+            </div>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 7. SCAN PRESCRIPTION -->
+      <article class="slot">
+        <div class="slot-cap"><span>07 · Scan Review</span><small>OCR Confidence</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><h3>Scan prescription</h3><button class="iconbtn g1"><svg class="i"><use href="#x"/></svg></button></div>
+          </div>
+          <div class="body">
+            <div class="card g1">
+              <b style="font-size:22px;">Found 2 medicines.</b>
+              <p style="font-size:13.5px;color:var(--mut);">Dr. Sen · Compare every line against the paper before adding.</p>
+            </div>
+            <div class="card g-amber">
+              <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--amber);"><svg class="i"><use href="#warn"/></svg>Hard to read · please verify</div>
+              <b style="font-size:17px;">Atorvastatin 10&nbsp;mg</b>
+              <div style="font-size:13.5px;color:var(--mut);">Night 9:00 PM · after dinner</div>
+            </div>
+            <div class="card g1">
+              <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--emerald);"><svg class="i"><use href="#check"/></svg>Read clearly (90%)</div>
+              <b style="font-size:17px;">Aspirin 75&nbsp;mg</b>
+              <div style="font-size:13.5px;color:var(--mut);">Morning 8:00 AM · after food</div>
+            </div>
+            <div style="margin-top:auto;display:flex;flex-direction:column;gap:9px;">
+              <button class="btn primary">Add 2 medicines</button>
+              <button class="btn soft"><svg class="i"><use href="#note"/></svg>Edit full schedule in Rx Form</button>
+              <button class="btn soft"><svg class="i"><use href="#cam"/></svg>Scan again</button>
+            </div>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ GROUP 3: PR #3 NEW SCREENS ============ -->
+  <section class="group" data-group="pr3">
+    <div class="group-h">
+      <h2>3 · Newly Added Screens (Not in Original Mockup) <span class="badge-src badge-pr3">PR #3 · Unified Glass</span></h2>
+      <span>Brought into the exact same L1/L2 frosted depth hierarchy with cautious safety gates</span>
+    </div>
+    <div class="board">
+
+      <!-- 8. PRESCRIPTION FORM (PR #3) -->
+      <article class="slot">
+        <div class="slot-cap"><span>08 · Prescription Form</span><small class="pr3">NEW · PR #3</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><div><h3>Prescription routine</h3><small>Upload photo or build manually</small></div><button class="iconbtn g1"><svg class="i"><use href="#x"/></svg></button></div>
+          </div>
+          <div class="body">
+            <div class="card g-amber" style="gap:7px;">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--amber);"><span>MEDIUM CONFIDENCE</span><span>64%</span></div>
+              <div class="bar" style="background:#F2DFC0;"><i style="width:64%;background:#CC8419;"></i></div>
+              <div style="font-size:12.5px;color:var(--ink);">Handwritten Rx — verify dosage &amp; times before saving.</div>
+            </div>
+            <div class="card g1" style="gap:8px;">
+              <div class="inp-lbl">Prescription name</div>
+              <div class="inp">Morning Heart Rx</div>
+              <div class="inp-lbl" style="margin-top:2px;">Medication #1</div>
+              <div class="inp"><b>Metformin</b><span style="color:var(--mut);">500 mg</span></div>
+              <div class="inp-lbl" style="margin-top:2px;">Times per day (0–8)</div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button class="btn soft sm" style="width:44px;padding:0;">−</button>
+                <div class="inp" style="flex:1;justify-content:center;font-weight:700;">2</div>
+                <button class="btn soft sm" style="width:44px;padding:0;">+</button>
+              </div>
+              <div class="row2" style="gap:6px;">
+                <span class="pchip on">Morning 08:00</span>
+                <span class="pchip">Afternoon 14:00</span>
+              </div>
+              <div class="row2" style="gap:6px;">
+                <span class="pchip">Evening 18:00</span>
+                <span class="pchip on">Night 21:00</span>
+              </div>
+              <div class="row2" style="gap:6px;margin-top:2px;">
+                <span class="pchip on">After food</span>
+                <span class="pchip">Before food</span>
+              </div>
+            </div>
+            <div class="card g-amber" style="flex-direction:row;align-items:center;gap:10px;padding:10px 12px;">
+              <span style="width:22px;height:22px;border-radius:6px;background:var(--emerald);color:#fff;display:grid;place-items:center;flex:none;"><svg class="i" style="font-size:14px"><use href="#check"/></svg></span>
+              <span style="font-size:12.5px;font-weight:700;line-height:1.35;">I double-checked all names, dosages &amp; times.</span>
+            </div>
+            <button class="btn primary" style="width:100%;">Save routine &amp; reminders</button>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 9. HEALTH METRICS (PR #3) -->
+      <article class="slot">
+        <div class="slot-cap"><span>09 · Health Metrics</span><small class="pr3">NEW · PR #3</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="topbar"><div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+            <div class="head"><div><h3>Progress &amp; checkups</h3><small>7-day discipline &amp; vitals</small></div><button class="iconbtn g1"><svg class="i"><use href="#x"/></svg></button></div>
+          </div>
+          <div class="body">
+            <div class="card g2" style="gap:8px;border-color:var(--mint-line);">
+              <div class="card-h"><span>Medicine discipline (7-day)</span><span class="chip ok">5d streak</span></div>
+              <div style="font-size:28px;font-weight:700;color:var(--emerald);line-height:1.1;">88% adherence</div>
+              <div style="font-size:12.5px;color:var(--mut);">21 of 24 due doses taken · 1 snoozed · 2 missed</div>
+              <div class="chart7">
+                <div class="c7"><div class="c7-trk"><i style="height:100%;background:#10A174;"></i></div>M</div>
+                <div class="c7"><div class="c7-trk"><i style="height:100%;background:#10A174;"></i></div>T</div>
+                <div class="c7"><div class="c7-trk"><i style="height:68%;background:#CC8419;"></i></div>W</div>
+                <div class="c7"><div class="c7-trk"><i style="height:100%;background:#10A174;"></i></div>T</div>
+                <div class="c7"><div class="c7-trk"><i style="height:100%;background:#10A174;"></i></div>F</div>
+                <div class="c7"><div class="c7-trk"><i style="height:0%;"></i></div>S</div>
+                <div class="c7"><div class="c7-trk"><i style="height:84%;background:#10A174;"></i></div>S</div>
+              </div>
+            </div>
+            <div class="card g1" style="gap:8px;">
+              <div class="card-h"><span>Weekly checkup stats</span><span class="chip ok">Last 7d</span></div>
+              <div class="g-mint" style="border-radius:14px;padding:10px 12px;">
+                <div style="display:flex;justify-content:space-between;font-size:13.5px;"><b>Blood Pressure</b><span style="color:var(--emerald-dark);font-weight:700;">4 readings</span></div>
+                <div style="font-size:20px;font-weight:700;color:var(--emerald);">124/80 mmHg avg</div>
+                <div style="font-size:12px;color:var(--mut);">Range 118–132 / 76–84 · −4 vs prior week</div>
+              </div>
+            </div>
+            <div class="card g1" style="gap:8px;">
+              <div class="card-h"><span>Log checkup reading</span></div>
+              <div class="row2" style="gap:6px;"><span class="pchip on">Blood Pressure</span><span class="pchip">Blood Sugar</span></div>
+              <div class="row2" style="gap:6px;">
+                <div class="inp" style="flex:1;"><b>122</b><span style="font-size:11px;color:var(--mut);">SYS</span></div>
+                <div class="inp" style="flex:1;"><b>78</b><span style="font-size:11px;color:var(--mut);">DIA</span></div>
+              </div>
+              <button class="btn primary sm" style="width:100%;">Save checkup reading</button>
+            </div>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ GROUP 4: ONBOARDING & ALARM ============ -->
+  <section class="group" data-group="auth">
+    <div class="group-h">
+      <h2>4 · Onboarding &amp; Full-Screen Alarm <span class="badge-src badge-app">Real App Screens</span></h2>
+      <span>Not in index.html — designed with identical glass atmosphere &amp; morning readability</span>
+    </div>
+    <div class="board">
+
+      <!-- 10. WELCOME -->
+      <article class="slot">
+        <div class="slot-cap"><span>10 · Welcome</span><small class="new">Onboarding</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+          <div class="welcome-art">
+            <div class="welcome-emblem"><svg class="i"><use href="#heart"/></svg></div>
+          </div>
+          <div style="padding:0 15px 12px;">
+            <div class="card g2" style="border-radius:30px;padding:20px;gap:11px;">
+              <div style="display:flex;align-items:center;gap:9px;">
+                <span style="width:24px;height:24px;border-radius:50%;border:2.5px solid var(--emerald);display:grid;place-items:center;"><i style="width:8px;height:8px;border-radius:50%;background:var(--emerald-mid);display:block;"></i></span>
+                <b style="font-size:20px;">Saathi</b>
+              </div>
+              <h4 style="font-size:26px;line-height:1.18;">Someone to talk to, every day.</h4>
+              <p style="font-size:15.5px;color:var(--mut);line-height:1.45;">Medicines, doctors and help — just by speaking.</p>
+              <button class="btn primary" style="width:100%;margin-top:4px;">Continue</button>
+              <div class="lang-seg g1"><span>বাংলা</span><span>हिन्दी</span><span class="on">English</span></div>
+            </div>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 11. LOGIN -->
+      <article class="slot">
+        <div class="slot-cap"><span>11 · Google Sign-In</span><small class="new">Firebase Auth</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+          <div class="head" style="padding-top:10px;">
+            <div style="display:flex;align-items:center;gap:9px;">
+              <span style="width:24px;height:24px;border-radius:50%;border:2.5px solid var(--emerald);display:grid;place-items:center;"><i style="width:8px;height:8px;border-radius:50%;background:var(--emerald-mid);display:block;"></i></span>
+              <b style="font-size:20px;">Saathi</b>
+            </div>
+            <button class="iconbtn g1"><svg class="i"><use href="#back"/></svg></button>
+          </div>
+          <div class="body" style="justify-content:center;">
+            <div class="card g2" style="border-radius:28px;padding:22px 20px;gap:14px;">
+              <h4 style="font-size:28px;line-height:1.18;">Sign in to begin.</h4>
+              <p style="font-size:16px;color:var(--mut);line-height:1.5;">Use your Google account. If you are new, we create your care space automatically.</p>
+              <button class="btn soft" style="width:100%;min-height:56px;border-radius:20px;font-size:16px;color:var(--ink);">
+                <span style="width:26px;height:26px;border-radius:50%;background:var(--mint);color:var(--emerald-dark);display:grid;place-items:center;font-weight:700;">G</span>
+                Continue with Google
+              </button>
+            </div>
+          </div>
+          <div style="padding:0 18px 14px;display:flex;flex-direction:column;gap:10px;">
+            <p style="font-size:13px;color:var(--mut);line-height:1.45;">We use only your name and email. Family sees only what you choose to share.</p>
+            <button class="hdr-pill g1" style="align-self:flex-start;"><svg class="i"><use href="#gear"/></svg>Server setup</button>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+
+      <!-- 12. RINGING ALARM -->
+      <article class="slot">
+        <div class="slot-cap"><span>12 · Ringing Alarm</span><small class="new">Lock Screen</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div><div class="orb-bg ob3"></div>
+          <div class="status"><span>8:00</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+          <div class="body" style="justify-content:center;">
+            <div class="card g2" style="border-radius:38px;padding:30px 20px;align-items:center;gap:14px;text-align:center;">
+              <span class="chip warn" style="font-size:16px;padding:6px 14px;border-radius:99px;"><svg class="i"><use href="#bell"/></svg>Medicine time</span>
+              <div class="ring-clock">8:00 AM</div>
+              <div style="font-size:25px;font-weight:700;line-height:1.25;">Amlodipine 5&nbsp;mg<br>Metformin 500&nbsp;mg</div>
+              <div class="g-amber" style="width:100%;border-radius:16px;padding:10px 12px;font-size:14px;color:var(--amber);font-weight:700;">
+                Reminder 2 · If unanswered, Arjun will be notified.
+              </div>
+            </div>
+          </div>
+          <div style="padding:0 18px 14px;display:flex;flex-direction:column;gap:10px;">
+            <button class="btn primary" style="min-height:76px;border-radius:99px;font-size:24px;"><svg class="i" style="font-size:26px"><use href="#check"/></svg>Taken</button>
+            <button class="btn soft" style="min-height:60px;border-radius:99px;font-size:19px;"><svg class="i"><use href="#clock"/></svg>Later (10 min)</button>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ GROUP 5: INTERACTIVE SAFETY SHEETS ============ -->
+  <section class="group" data-group="sheets">
+    <div class="group-h">
+      <h2>5 · Interactive Glass Bottom Sheets <span class="badge-src badge-mock">Click Pills to Preview</span></h2>
+      <span>L3 elevated frosted overlays with isolated scrims</span>
+    </div>
+    <div class="board">
+      <article class="slot">
+        <div class="slot-cap"><span>13 · Safety &amp; Control Sheets</span><small>Interactive</small></div>
+        <div class="scaler"><div class="screen">
+          <div class="orb-bg ob1"></div><div class="orb-bg ob2"></div>
+          <div class="status"><span>8:02</span><span class="ic"><svg width="16" height="12" aria-hidden="true"><use href="#sb-sig"/></svg><svg width="16" height="12" aria-hidden="true"><use href="#sb-wifi"/></svg><svg width="22" height="12" aria-hidden="true"><use href="#sb-bat"/></svg></span></div>
+          <div class="ov-tabs" role="tablist">
+            <button class="ov-tab on" data-ov="sos">SOS Cancel</button>
+            <button class="ov-tab" data-ov="stock">Stock</button>
+            <button class="ov-tab" data-ov="pin">Family PIN</button>
+            <button class="ov-tab" data-ov="alarm">Alarm Off</button>
+          </div>
+          <div class="scrim-box">
+            <div class="sheet-card" id="ovBody"></div>
+          </div>
+          <div class="gesture"><i></i></div>
+        </div></div>
+      </article>
+    </div>
+  </section>
+
+  <p class="foot">Saathi · Glass v2 Overview · Generated with <code>ui-ux-pro-max</code> installed locally at <code>~/.gemini/config/skills/ui-ux-pro-max</code> · Open directly in any browser with zero build step.</p>
+</main>
+
+<script>
+const TABS = [
+  ['home','Home','হোম'],
+  ['pill','Medicines','ওষুধ'],
+  ['users','People','মানুষজন'],
+  ['gear','Settings','সেটিংস']
+];
+const COPY = {
+  en: {
+    greet: 'Good morning · Sun, 20 Dec', talk_saathi: 'Talk to Saathi', say_what: 'Say what you need.',
+    type_instead: 'Type instead', due_now: 'Due now', taken: 'Taken', later: 'Later',
+    rx_short: 'Rx Routine', sos: 'Hold 3 seconds for help', meds: 'Medicines', scan: 'Scan',
+    people: 'People', settings: 'Settings'
+  },
+  bn: {
+    greet: 'শুভ সকাল · রবিবার, ২০ ডিসেম্বর', talk_saathi: 'সাথীর সঙ্গে কথা বলুন', say_what: 'বলুন, কী দরকার।',
+    type_instead: 'লিখে জানান', due_now: 'এখন খাওয়ার সময়', taken: 'খেয়েছি', later: 'পরে',
+    rx_short: 'রুটিন ফর্ম', sos: 'সাহায্যের জন্য ৩ সেকেন্ড চেপে ধরুন', meds: 'ওষুধ', scan: 'স্ক্যান',
+    people: 'মানুষজন', settings: 'সেটিংস'
+  }
+};
+let curLang = 'en';
+
+function renderTabs() {
+  document.querySelectorAll('[data-tabs]').forEach(el => {
+    const on = +el.dataset.tabs;
+    el.innerHTML = `<nav class="tabs">${TABS.map(([ico, en, bn], i) =>
+      `<div class="tab ${i === on ? 'on' : ''}"><svg class="i"><use href="#${ico}"/></svg><span>${curLang === 'bn' ? bn : en}</span></div>`
+    ).join('')}</nav>`;
+  });
+}
+
+function setLang(l) {
+  curLang = l;
+  document.getElementById('l-en').setAttribute('aria-pressed', l === 'en');
+  document.getElementById('l-bn').setAttribute('aria-pressed', l === 'bn');
+  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = COPY[l][el.dataset.t]; });
+  renderTabs();
+}
+document.getElementById('l-en').onclick = () => setLang('en');
+document.getElementById('l-bn').onclick = () => setLang('bn');
+
+/* Board filter */
+document.querySelectorAll('.chip-nav').forEach(btn => {
+  btn.onclick = () => {
+    const f = btn.dataset.filter;
+    document.querySelectorAll('.chip-nav').forEach(b => b.setAttribute('aria-pressed', b === btn));
+    document.querySelectorAll('.group').forEach(g => g.classList.toggle('hidden', f !== 'all' && g.dataset.group !== f));
+  };
+});
+
+/* Zoom toggle */
+function setZoom(z, compact) {
+  document.documentElement.style.setProperty('--zoom', z);
+  document.body.classList.toggle('compact', compact);
+  document.getElementById('z-comfy').setAttribute('aria-pressed', !compact);
+  document.getElementById('z-all').setAttribute('aria-pressed', compact);
+}
+document.getElementById('z-comfy').onclick = () => setZoom('0.78', false);
+document.getElementById('z-all').onclick = () => setZoom('0.60', true);
+
+/* Interactive L3 Sheets */
+const SHEETS = {
+  sos: () => `
+    <div style="display:flex;align-items:center;gap:8px;color:var(--red);font-weight:700;font-size:19px;">
+      <svg class="i" style="font-size:23px"><use href="#shield"/></svg>Sending help
+    </div>
+    <p style="font-size:14.5px;color:var(--mut);line-height:1.45;">Calling and alerting Arjun &amp; family in <b>5 seconds</b>. Cancel if pressed by mistake.</p>
+    <div class="bar" style="height:8px;background:#FFD9D5;"><i style="width:62%;background:#C62828;"></i></div>
+    <button class="btn danger" style="min-height:56px;">Pressed by mistake — cancel</button>
+    <button class="btn soft sm">Send help now</button>
+  `,
+  stock: () => `
+    <b style="font-size:19px;">Update tablet stock</b>
+    <p style="font-size:14px;color:var(--mut);line-height:1.45;">Amlodipine 5&nbsp;mg — set exact count if family bought a new strip.</p>
+    <div class="stepper-ui">
+      <button onclick="const o=this.nextElementSibling;o.textContent=Math.max(0,+o.textContent-1)">−</button>
+      <output>18</output>
+      <button onclick="const o=this.previousElementSibling;o.textContent=+o.textContent+1">+</button>
+    </div>
+    <div class="row2"><button class="btn soft sm" onclick="this.closest('.sheet-card').querySelector('output').textContent=+this.closest('.sheet-card').querySelector('output').textContent+10">+10</button><button class="btn soft sm" onclick="this.closest('.sheet-card').querySelector('output').textContent=+this.closest('.sheet-card').querySelector('output').textContent+30">+30</button></div>
+    <div class="row2"><button class="btn soft sm">Cancel</button><button class="btn primary sm">Save stock</button></div>
+  `,
+  pin: () => `
+    <b style="font-size:19px;">Enter family PIN</b>
+    <p style="font-size:14px;color:var(--mut);line-height:1.45;">Only for the family member who configured the server (default: 1234).</p>
+    <div class="pin-dots"><b>•</b><b>•</b><b></b><b></b></div>
+    <div class="row2"><button class="btn soft sm">Cancel</button><button class="btn primary sm">Unlock</button></div>
+  `,
+  alarm: () => `
+    <b style="font-size:19px;">8:00 PM Alarm</b>
+    <p style="font-size:14px;color:var(--mut);">Metformin 500&nbsp;mg</p>
+    <span class="chip ok" style="align-self:flex-start;">Currently active</span>
+    <p style="font-size:14px;color:var(--ink);line-height:1.45;"><b>If turned off</b>, Saathi will not remind you at this time. Are you sure?</p>
+    <div class="row2"><button class="btn soft sm">Keep on</button><button class="btn danger sm">Turn off</button></div>
+  `
+};
+function showSheet(key) {
+  document.querySelectorAll('.ov-tab').forEach(b => b.classList.toggle('on', b.dataset.ov === key));
+  document.getElementById('ovBody').innerHTML = SHEETS[key]();
+}
+document.querySelectorAll('.ov-tab').forEach(b => b.onclick = () => showSheet(b.dataset.ov));
+
+renderTabs();
+showSheet('sos');
+</script>
+</body>
+</html>

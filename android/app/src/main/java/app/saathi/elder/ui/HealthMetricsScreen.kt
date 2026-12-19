@@ -42,7 +42,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -289,432 +289,440 @@ fun HealthMetricsScreen(vm: AppViewModel) {
     val needsForcedConfirm = source == "report_scan" && PrescriptionFormLogic.requiresForcedDoubleCheck(scanConfidence)
     val canSave = !saving && !scanning && (!needsForcedConfirm || userDoubleChecked)
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    Column(Modifier.fillMaxSize()) {
+        SaathiTopBar(
+            title = S.METRICS_TITLE.text(lang),
+            subtitle = S.METRICS_SUBTITLE.text(lang),
         ) {
-            Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(
-                    S.METRICS_TITLE.text(lang),
-                    color = SaathiColors.Text,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "7-day medicine discipline & weekly health statistics",
-                    color = SaathiColors.Muted,
-                    fontSize = 14.sp,
-                )
-            }
             RoundIconButton(Icons.Outlined.Close, S.CLOSE.text(lang)) {
                 vm.screen = AppViewModel.Screen.HOME
             }
         }
 
-        // 1. Medicine Discipline Dashboard Card
-        val disc = state?.medicineDiscipline
-        if (disc != null) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(SaathiShapes.Card)
-                    .background(SaathiColors.Surface)
-                    .border(1.5.dp, SaathiColors.GreenLine, SaathiShapes.Card)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // 1. Medicine Discipline Dashboard Card
+            val disc = state?.medicineDiscipline
+            if (disc != null) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .saathiGlassCard(
+                            SaathiShapes.Card,
+                            elevation = 16.dp,
+                            borderColor = SaathiColors.GreenLine,
+                            topAlpha = 0.92f,
+                            bottomAlpha = 0.80f,
+                        )
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SectionLabel("Medicine discipline (7-day)")
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SectionLabel(S.METRICS_DISCIPLINE_7D.text(lang))
+                        Text(
+                            S.METRICS_STREAK.text(lang, mapOf("d" to SaathiTime.digits(lang, disc.streakDays.toString()))),
+                            color = SaathiColors.GreenDark,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(SaathiShapes.Chip)
+                                .background(SaathiColors.GreenDeep)
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+
                     Text(
-                        "${disc.streakDays}d streak",
-                        color = SaathiColors.Green,
-                        fontSize = 14.sp,
+                        S.METRICS_ADHERENCE.text(lang, mapOf("p" to SaathiTime.digits(lang, disc.adherencePercent.toString()))),
+                        color = if (disc.adherencePercent >= 80) SaathiColors.Green else SaathiColors.Amber,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                     )
-                }
+                    Text(
+                        S.METRICS_COUNTS.text(
+                            lang,
+                            mapOf(
+                                "taken" to SaathiTime.digits(lang, disc.takenDoses.toString()),
+                                "sched" to SaathiTime.digits(lang, disc.scheduledDoses.toString()),
+                                "snoozed" to SaathiTime.digits(lang, disc.snoozedDoses.toString()),
+                                "missed" to SaathiTime.digits(lang, disc.missedDoses.toString()),
+                            ),
+                        ),
+                        color = SaathiColors.Muted,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    )
 
-                Text(
-                    "${disc.adherencePercent}% adherence",
-                    color = if (disc.adherencePercent >= 80) SaathiColors.Green else SaathiColors.Amber,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "${disc.takenDoses} of ${disc.scheduledDoses} due doses taken · ${disc.snoozedDoses} snoozed · ${disc.missedDoses} missed",
-                    color = SaathiColors.Muted,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                )
-
-                // 7-day bar graph
-                if (disc.dailyBreakdown.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        disc.dailyBreakdown.forEach { day ->
-                            Column(
-                                Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Box(
-                                    Modifier
-                                        .width(24.dp)
-                                        .height(64.dp)
-                                        .clip(SaathiShapes.Small)
-                                        .background(SaathiColors.Surface2)
-                                        .border(1.dp, SaathiColors.Border, SaathiShapes.Small),
-                                    contentAlignment = Alignment.BottomCenter,
+                    // 7-day bar graph (clean 0 dp fill on 0% days)
+                    if (disc.dailyBreakdown.isNotEmpty()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            disc.dailyBreakdown.forEach { day ->
+                                Column(
+                                    Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Box(
                                         Modifier
-                                            .fillMaxWidth()
-                                            .height(((day.percent.coerceIn(8, 100) / 100f) * 60f).dp)
-                                            .background(
-                                                if (day.scheduled == 0 || day.percent >= 80) SaathiColors.Green
-                                                else SaathiColors.Amber,
-                                            ),
-                                    )
+                                            .width(26.dp)
+                                            .height(66.dp)
+                                            .clip(SaathiShapes.Chip)
+                                            .background(SaathiColors.MintTrack)
+                                            .border(1.dp, Color.White.copy(alpha = 0.85f), SaathiShapes.Chip),
+                                        contentAlignment = Alignment.BottomCenter,
+                                    ) {
+                                        val fillDp = if (day.percent <= 0) 0.dp else ((day.percent.coerceIn(10, 100) / 100f) * 62f).dp
+                                        if (fillDp > 0.dp) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(fillDp)
+                                                    .clip(SaathiShapes.Chip)
+                                                    .background(
+                                                        if (day.scheduled == 0 || day.percent >= 80) {
+                                                            Brush.verticalGradient(listOf(SaathiColors.GreenBright, SaathiColors.GreenMid))
+                                                        } else {
+                                                            Brush.verticalGradient(listOf(Color(0xFFE09D30), SaathiColors.AmberAccent))
+                                                        },
+                                                    ),
+                                            )
+                                        }
+                                    }
+                                    Text(day.dayLabel, color = SaathiColors.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                 }
-                                Text(day.dayLabel, color = SaathiColors.Muted, fontSize = 12.sp)
                             }
                         }
                     }
-                }
 
-                if (disc.slotBreakdown.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        disc.slotBreakdown.forEach { slot ->
-                            Text(
-                                "• ${slot.slot}: ${slot.taken}/${slot.scheduled} (${slot.percent}%)",
-                                color = SaathiColors.Text,
-                                fontSize = 14.sp,
-                            )
+                    if (disc.slotBreakdown.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            disc.slotBreakdown.forEach { slot ->
+                                Text(
+                                    "• ${slot.slot}: ${slot.taken}/${slot.scheduled} (${slot.percent}%)",
+                                    color = SaathiColors.Text,
+                                    fontSize = 14.sp,
+                                )
+                            }
                         }
                     }
-                }
 
-                Hairline()
+                    Hairline()
 
-                val allHistory = state.medicineHistory
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .clickable { showAllHistoryMeds = !showAllHistoryMeds },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${allHistory.size} unique medicines ever tracked · ${disc.savedPrescriptionsCount} Rx forms",
-                        color = SaathiColors.Text,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        if (showAllHistoryMeds) "Hide" else "View",
-                        color = SaathiColors.Green,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                AnimatedVisibility(visible = showAllHistoryMeds) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        allHistory.forEach { h ->
-                            Text(
-                                "• ${h.name} ${h.dose}".trim() +
-                                    " (${h.totalDosesTaken}x taken · ${h.prescriptionCount}x saved)",
-                                color = SaathiColors.Muted,
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. Weekly Statistical Health Metrics Section
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(SaathiShapes.Card)
-                .background(SaathiColors.Surface)
-                .border(1.dp, SaathiColors.Border2, SaathiShapes.Card)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SectionLabel("Weekly health metric statistics (last 7 days)")
-            val weekly = state?.weeklyMetrics.orEmpty()
-            if (weekly.isEmpty()) {
-                Text(
-                    "No readings logged this week. Tracking BP, blood sugar, or weight is optional — add one below or scan a checkup report anytime.",
-                    color = SaathiColors.Muted,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                )
-            } else {
-                weekly.forEach { w ->
-                    WeeklyStatRowCard(w)
-                }
-            }
-        }
-
-        // Feedback banner
-        AnimatedVisibility(visible = feedback != null) {
-            feedback?.let { msg ->
-                Text(
-                    msg,
-                    color = if (isFeedbackError) SaathiColors.Amber else SaathiColors.Green,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(SaathiShapes.Small)
-                        .background(if (isFeedbackError) SaathiColors.AmberBg else SaathiColors.GreenDeep)
-                        .border(1.dp, if (isFeedbackError) SaathiColors.AmberLine else SaathiColors.GreenLine, SaathiShapes.Small)
-                        .padding(14.dp),
-                )
-            }
-        }
-
-        // 3. Optional Checkup Logger (Gemini Report Scan + Manual Inputs)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(SaathiShapes.Card)
-                .background(SaathiColors.Surface)
-                .border(1.dp, SaathiColors.Border2, SaathiShapes.Card)
-                .animateContentSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SectionLabel("Log checkup metrics (optional)")
-            Text(
-                "Enter BP, blood sugar, or other readings manually, or snap/upload a lab report or meter photo for Gemini to read.",
-                color = SaathiColors.Text,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
-            )
-
-            if (scanning) {
-                Column(
-                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(color = SaathiColors.Green, trackColor = SaathiColors.GreenDeep)
-                    Text("Gemini is reading checkup metrics…", color = SaathiColors.Text, fontSize = 16.sp)
-                }
-            } else {
-                OutlineBigButton("Take report / meter photo", Modifier.fillMaxWidth(), icon = Icons.Outlined.PhotoCamera) {
-                    runCatching {
-                        val file = File(context.cacheDir, "scan/report.jpg").also { it.parentFile?.mkdirs() }
-                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                        captureUri = uri
-                        camera.launch(uri)
-                    }.onFailure {
-                        isFeedbackError = true
-                        feedback = "Camera unavailable. Choose a report photo from gallery instead."
-                    }
-                }
-                OutlineBigButton("Upload report from gallery", Modifier.fillMaxWidth(), icon = Icons.Outlined.Image) {
-                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }
-            }
-
-            if (source == "report_scan") {
-                val confColor = if (scanConfidence == "high") SaathiColors.Green else SaathiColors.Amber
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(SaathiShapes.Small)
-                        .background(if (scanConfidence == "high") SaathiColors.GreenDeep else SaathiColors.AmberBg)
-                        .border(1.dp, if (scanConfidence == "high") SaathiColors.GreenLine else SaathiColors.AmberLine, SaathiShapes.Small)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        "Report OCR confidence: ${scanConfidence.uppercase()} (${scanConfidenceScore ?: 60}%)",
-                        color = confColor,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    LinearProgressIndicator(
-                        progress = { ((scanConfidenceScore ?: 60).coerceIn(0, 100) / 100f) },
-                        modifier = Modifier.fillMaxWidth().height(7.dp).clip(SaathiShapes.Pill),
-                        color = confColor,
-                        trackColor = SaathiColors.Surface2,
-                    )
-                    if (scanCautionNote.isNotBlank()) {
-                        Text(scanCautionNote, color = SaathiColors.Text, fontSize = 14.sp, lineHeight = 20.sp)
-                    }
-                    Text(
-                        "Switch back to manual entry",
-                        color = SaathiColors.Green,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { resetManual() }.padding(top = 4.dp),
-                    )
-                }
-            }
-
-            drafts.forEachIndexed { idx, draft ->
-                MetricDraftEditorCard(
-                    index = idx,
-                    draft = draft,
-                    canRemove = drafts.size > 1,
-                    fromScan = source == "report_scan",
-                    onChange = { updated ->
-                        feedback = null
-                        updateDraft(draft.id) { updated }
-                    },
-                    onRemove = { drafts = drafts.filterNot { it.id == draft.id } },
-                )
-            }
-
-            OutlineBigButton("Add another reading", Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) {
-                drafts = drafts + HealthMetricDraft(id = allocId(), kind = "blood_sugar", label = "Blood Sugar", unit = "mg/dL")
-            }
-
-            AnimatedVisibility(visible = needsForcedConfirm) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(SaathiShapes.Small)
-                        .background(SaathiColors.AmberBg)
-                        .border(1.dp, SaathiColors.Amber, SaathiShapes.Small)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = SaathiColors.Amber, modifier = Modifier.size(22.dp))
-                        Text(
-                            "Double-check required before saving",
-                            color = SaathiColors.Amber,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
+                    val allHistory = state.medicineHistory
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clip(SaathiShapes.Small)
-                            .background(if (userDoubleChecked) SaathiColors.GreenDeep else Color.Transparent)
-                            .clickable { userDoubleChecked = !userDoubleChecked }
-                            .padding(8.dp),
+                            .heightIn(min = 44.dp)
+                            .clickable { showAllHistoryMeds = !showAllHistoryMeds },
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(
-                            checked = userDoubleChecked,
-                            onCheckedChange = { userDoubleChecked = it },
-                            colors = CheckboxDefaults.colors(checkedColor = SaathiColors.Green, uncheckedColor = SaathiColors.Amber),
+                        Text(
+                            "${allHistory.size} unique medicines ever tracked · ${disc.savedPrescriptionsCount} Rx forms",
+                            color = SaathiColors.Text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
                         )
                         Text(
-                            "I verified every reading and unit against my report.",
-                            color = SaathiColors.Text,
+                            if (showAllHistoryMeds) "Hide" else "View",
+                            color = SaathiColors.Green,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                }
-            }
-
-            BigButton(
-                text = when {
-                    saving -> "Saving checkup…"
-                    needsForcedConfirm && !userDoubleChecked -> "Confirm check box above to save"
-                    else -> "Save checkup reading"
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = canSave,
-                icon = if (canSave && !saving) Icons.Outlined.CheckCircle else null,
-            ) {
-                val err = HealthMetricsLogic.validateDrafts(drafts, source, scanConfidence, userDoubleChecked)
-                if (err != null) {
-                    isFeedbackError = true
-                    feedback = err
-                    return@BigButton
-                }
-                saving = true
-                feedback = null
-                val req = HealthMetricsLogic.buildSaveRequest(drafts, source, scanConfidence, scanConfidenceScore, userDoubleChecked)
-                scope.launch {
-                    runCatching { vm.api.saveHealthMetrics(req) }
-                        .onSuccess {
-                            vm.refresh()
-                            resetManual()
-                            isFeedbackError = false
-                            feedback = "Checkup logged and synced to your weekly statistics dashboard."
+                    AnimatedVisibility(visible = showAllHistoryMeds) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            allHistory.forEach { h ->
+                                Text(
+                                    "• ${h.name} ${h.dose}".trim() +
+                                        " (${h.totalDosesTaken}x taken · ${h.prescriptionCount}x saved)",
+                                    color = SaathiColors.Muted,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp,
+                                )
+                            }
                         }
-                        .onFailure { e ->
-                            isFeedbackError = true
-                            feedback = (e as? ApiException)?.message?.substringAfter(": ")
-                                ?: "Could not reach server to save checkup reading."
-                        }
-                    saving = false
-                }
-            }
-        }
-
-        // 4. Recent logged checkup items
-        val recent = state?.healthMetrics.orEmpty()
-        if (recent.isNotEmpty()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(SaathiShapes.Card)
-                    .background(SaathiColors.Surface)
-                    .border(1.dp, SaathiColors.Border2, SaathiShapes.Card)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SectionLabel("Recent logged readings (${recent.size})")
-                recent.take(8).forEach { m ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(SaathiShapes.Small)
-                            .background(SaathiColors.Surface2)
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            "${m.label}: ${HealthMetricsLogic.formatValue(m.value, m.secondaryValue, m.unit)}",
-                            color = SaathiColors.Text,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            listOfNotNull(
-                                m.date,
-                                m.context.takeIf { it.isNotBlank() },
-                                if (m.source == "report_scan") "AI report" else "Manual",
-                            ).joinToString(" · "),
-                            color = SaathiColors.Muted,
-                            fontSize = 13.sp,
-                        )
                     }
                 }
             }
-        }
 
-        Spacer(Modifier.height(12.dp))
+            // 2. Weekly Statistical Health Metrics Section
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .saathiGlassCard(SaathiShapes.Card)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SectionLabel(S.METRICS_WEEKLY_STATS.text(lang))
+                val weekly = state?.weeklyMetrics.orEmpty()
+                if (weekly.isEmpty()) {
+                    Text(
+                        "No readings logged this week. Tracking BP, blood sugar, or weight is optional — add one below or scan a checkup report anytime.",
+                        color = SaathiColors.Muted,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                    )
+                } else {
+                    weekly.forEach { w ->
+                        WeeklyStatRowCard(w)
+                    }
+                }
+            }
+
+            // Feedback banner
+            AnimatedVisibility(visible = feedback != null) {
+                feedback?.let { msg ->
+                    val mod = if (isFeedbackError) {
+                        Modifier.fillMaxWidth().saathiCautionCard(SaathiShapes.Small, elevation = 4.dp)
+                    } else {
+                        Modifier.fillMaxWidth().saathiMintCard(SaathiShapes.Small, elevation = 4.dp)
+                    }
+                    Text(
+                        msg,
+                        color = if (isFeedbackError) SaathiColors.Amber else SaathiColors.GreenDark,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = mod.padding(14.dp),
+                    )
+                }
+            }
+
+            // 3. Optional Checkup Logger (Gemini Report Scan + Manual Inputs)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .saathiGlassCard(SaathiShapes.Card)
+                    .animateContentSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SectionLabel(S.METRICS_LOG_TITLE.text(lang))
+                Text(
+                    "Enter BP, blood sugar, or other readings manually, or snap/upload a lab report or meter photo for Gemini to read.",
+                    color = SaathiColors.Muted,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                )
+
+                if (scanning) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(color = SaathiColors.Green, trackColor = SaathiColors.GreenDeep)
+                        Text("Gemini is reading checkup metrics…", color = SaathiColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    OutlineBigButton("Take report / meter photo", Modifier.fillMaxWidth(), icon = Icons.Outlined.PhotoCamera) {
+                        runCatching {
+                            val file = File(context.cacheDir, "scan/report.jpg").also { it.parentFile?.mkdirs() }
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                            captureUri = uri
+                            camera.launch(uri)
+                        }.onFailure {
+                            isFeedbackError = true
+                            feedback = "Camera unavailable. Choose a report photo from gallery instead."
+                        }
+                    }
+                    OutlineBigButton("Upload report from gallery", Modifier.fillMaxWidth(), icon = Icons.Outlined.Image) {
+                        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                }
+
+                if (source == "report_scan") {
+                    val isHigh = scanConfidence == "high"
+                    val confColor = if (isHigh) SaathiColors.Green else SaathiColors.Amber
+                    val boxMod = if (isHigh) {
+                        Modifier.fillMaxWidth().saathiMintCard(SaathiShapes.Small, elevation = 2.dp)
+                    } else {
+                        Modifier.fillMaxWidth().saathiCautionCard(SaathiShapes.Small, elevation = 2.dp)
+                    }
+                    Column(
+                        boxMod.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Report OCR confidence: ${scanConfidence.uppercase()} (${scanConfidenceScore ?: 60}%)",
+                            color = confColor,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        LinearProgressIndicator(
+                            progress = { ((scanConfidenceScore ?: 60).coerceIn(0, 100) / 100f) },
+                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(SaathiShapes.Pill),
+                            color = confColor,
+                            trackColor = if (isHigh) SaathiColors.MintTrack else SaathiColors.AmberBadgeBg,
+                        )
+                        if (scanCautionNote.isNotBlank()) {
+                            Text(scanCautionNote, color = SaathiColors.Text, fontSize = 14.sp, lineHeight = 20.sp)
+                        }
+                        Text(
+                            "Switch back to manual entry",
+                            color = SaathiColors.Green,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { resetManual() }.padding(top = 4.dp),
+                        )
+                    }
+                }
+
+                drafts.forEachIndexed { idx, draft ->
+                    MetricDraftEditorCard(
+                        index = idx,
+                        draft = draft,
+                        canRemove = drafts.size > 1,
+                        fromScan = source == "report_scan",
+                        onChange = { updated ->
+                            feedback = null
+                            updateDraft(draft.id) { updated }
+                        },
+                        onRemove = { drafts = drafts.filterNot { it.id == draft.id } },
+                    )
+                }
+
+                OutlineBigButton("Add another reading", Modifier.fillMaxWidth(), icon = Icons.Outlined.Add) {
+                    drafts = drafts + HealthMetricDraft(id = allocId(), kind = "blood_sugar", label = "Blood Sugar", unit = "mg/dL")
+                }
+
+                AnimatedVisibility(visible = needsForcedConfirm) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .saathiCautionCard(SaathiShapes.Small, elevation = 2.dp)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = SaathiColors.Amber, modifier = Modifier.size(22.dp))
+                            Text(
+                                "Double-check required before saving",
+                                color = SaathiColors.Amber,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(SaathiShapes.Small)
+                                .background(if (userDoubleChecked) SaathiColors.GreenDeep else Color.White.copy(alpha = 0.72f))
+                                .border(1.dp, if (userDoubleChecked) SaathiColors.GreenLine else SaathiColors.AmberLine, SaathiShapes.Small)
+                                .clickable { userDoubleChecked = !userDoubleChecked }
+                                .padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = userDoubleChecked,
+                                onCheckedChange = { userDoubleChecked = it },
+                                colors = CheckboxDefaults.colors(checkedColor = SaathiColors.Green, uncheckedColor = SaathiColors.Amber, checkmarkColor = Color.White),
+                            )
+                            Text(
+                                "I verified every reading and unit against my report.",
+                                color = SaathiColors.Text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+
+                BigButton(
+                    text = when {
+                        saving -> "Saving checkup…"
+                        needsForcedConfirm && !userDoubleChecked -> "Confirm check box above to save"
+                        else -> S.METRICS_SAVE_BTN.text(lang)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = canSave,
+                    icon = if (canSave && !saving) Icons.Outlined.CheckCircle else null,
+                ) {
+                    val err = HealthMetricsLogic.validateDrafts(drafts, source, scanConfidence, userDoubleChecked)
+                    if (err != null) {
+                        isFeedbackError = true
+                        feedback = err
+                        return@BigButton
+                    }
+                    saving = true
+                    feedback = null
+                    val req = HealthMetricsLogic.buildSaveRequest(drafts, source, scanConfidence, scanConfidenceScore, userDoubleChecked)
+                    scope.launch {
+                        runCatching { vm.api.saveHealthMetrics(req) }
+                            .onSuccess {
+                                vm.refresh()
+                                resetManual()
+                                isFeedbackError = false
+                                feedback = "Checkup logged and synced to your weekly statistics dashboard."
+                            }
+                            .onFailure { e ->
+                                isFeedbackError = true
+                                feedback = (e as? ApiException)?.message?.substringAfter(": ")
+                                    ?: "Could not reach server to save checkup reading."
+                            }
+                        saving = false
+                    }
+                }
+            }
+
+            // 4. Recent logged checkup items
+            val recent = state?.healthMetrics.orEmpty()
+            if (recent.isNotEmpty()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .saathiGlassCard(SaathiShapes.Card)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SectionLabel(S.METRICS_RECENT_TITLE.text(lang, mapOf("n" to SaathiTime.digits(lang, recent.size.toString()))))
+                    recent.take(8).forEach { m ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(SaathiShapes.Small)
+                                .background(Color(0xFFF9FBFA))
+                                .border(1.dp, SaathiColors.Border, SaathiShapes.Small)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                "${m.label}: ${HealthMetricsLogic.formatValue(m.value, m.secondaryValue, m.unit)}",
+                                color = SaathiColors.Text,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                listOfNotNull(
+                                    m.date,
+                                    m.context.takeIf { it.isNotBlank() },
+                                    if (m.source == "report_scan") "AI report" else "Manual",
+                                ).joinToString(" · "),
+                                color = SaathiColors.Muted,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 
@@ -736,18 +744,27 @@ private fun WeeklyStatRowCard(w: WeeklyMetricStats) {
         Modifier
             .fillMaxWidth()
             .clip(SaathiShapes.Small)
-            .background(SaathiColors.Surface2)
-            .border(1.dp, SaathiColors.Border2, SaathiShapes.Small)
+            .background(Color(0xFFF9FBFA))
+            .border(1.dp, SaathiColors.Border, SaathiShapes.Small)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(w.label, color = SaathiColors.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("${w.readingCount} in 7d", color = SaathiColors.Green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "${w.readingCount} in 7d",
+                color = SaathiColors.GreenDark,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(SaathiShapes.Chip)
+                    .background(SaathiColors.GreenDeep)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
         }
         Text("Weekly avg: $avgDisplay", color = SaathiColors.Green, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text("Latest (${w.latestDate}): $latestDisplay", color = SaathiColors.Text, fontSize = 14.sp)
-        Text("Range: $rangeDisplay · $deltaLabel", color = SaathiColors.Muted, fontSize = 13.sp)
+        Text("Range: $rangeDisplay · $deltaLabel", color = SaathiColors.Muted, fontSize = 14.sp)
     }
 }
 
@@ -764,8 +781,8 @@ private fun MetricDraftEditorCard(
         Modifier
             .fillMaxWidth()
             .clip(SaathiShapes.Small)
-            .background(SaathiColors.Surface2)
-            .border(1.dp, SaathiColors.Border2, SaathiShapes.Small)
+            .background(Color(0xFFF9FBFA))
+            .border(1.dp, SaathiColors.Border, SaathiShapes.Small)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -780,14 +797,17 @@ private fun MetricDraftEditorCard(
                 OutlinedButton(
                     onClick = onRemove,
                     shape = SaathiShapes.Pill,
-                    border = BorderStroke(1.dp, SaathiColors.Border2),
+                    border = BorderStroke(1.dp, SaathiColors.RedLine),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 40.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SaathiColors.Amber),
+                    modifier = Modifier.heightIn(min = 42.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = SaathiColors.RedBg,
+                        contentColor = SaathiColors.Red,
+                    ),
                 ) {
                     Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Remove", fontSize = 13.sp)
+                    Text("Remove", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -802,8 +822,8 @@ private fun MetricDraftEditorCard(
                             .weight(1f)
                             .heightIn(min = 44.dp)
                             .clip(SaathiShapes.Small)
-                            .background(if (selected) SaathiColors.GreenDeep else SaathiColors.Surface)
-                            .border(1.dp, if (selected) SaathiColors.GreenLine else SaathiColors.Border2, SaathiShapes.Small)
+                            .background(if (selected) SaathiColors.GreenDeep else Color.White)
+                            .border(1.dp, if (selected) SaathiColors.Green else SaathiColors.Border, SaathiShapes.Small)
                             .clickable {
                                 onChange(
                                     draft.copy(
@@ -819,9 +839,9 @@ private fun MetricDraftEditorCard(
                     ) {
                         Text(
                             preset.label,
-                            color = if (selected) SaathiColors.Green else SaathiColors.Text,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) SaathiColors.GreenDark else SaathiColors.Text,
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         )
                     }
                 }
@@ -877,14 +897,19 @@ private fun MetricDraftEditorCard(
                     Box(
                         Modifier
                             .weight(1f)
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 44.dp)
                             .clip(SaathiShapes.Small)
-                            .background(if (chosen) SaathiColors.GreenDeep else SaathiColors.Surface)
-                            .border(1.dp, if (chosen) SaathiColors.GreenLine else SaathiColors.Border2, SaathiShapes.Small)
+                            .background(if (chosen) SaathiColors.GreenDeep else Color.White)
+                            .border(1.dp, if (chosen) SaathiColors.Green else SaathiColors.Border, SaathiShapes.Small)
                             .clickable { onChange(draft.copy(context = ctxOption)) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(ctxOption, color = if (chosen) SaathiColors.Green else SaathiColors.Text, fontSize = 13.sp)
+                        Text(
+                            ctxOption,
+                            color = if (chosen) SaathiColors.GreenDark else SaathiColors.Text,
+                            fontSize = 14.sp,
+                            fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
+                        )
                     }
                 }
             }
@@ -926,18 +951,9 @@ private fun MetricField(
         label = { Text(label) },
         placeholder = { Text(placeholder) },
         singleLine = true,
+        shape = SaathiShapes.Small,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth(),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = SaathiColors.Green,
-            unfocusedBorderColor = SaathiColors.Border2,
-            focusedLabelColor = SaathiColors.Green,
-            unfocusedLabelColor = SaathiColors.Muted,
-            focusedTextColor = SaathiColors.Text,
-            unfocusedTextColor = SaathiColors.Text,
-            focusedPlaceholderColor = SaathiColors.Muted,
-            unfocusedPlaceholderColor = SaathiColors.Muted,
-            cursorColor = SaathiColors.Green,
-        ),
+        colors = saathiFieldColors(),
     )
 }

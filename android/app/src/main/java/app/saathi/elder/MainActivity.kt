@@ -8,10 +8,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Surface
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
 import app.saathi.elder.ui.AppViewModel
 import app.saathi.elder.ui.AppViewModel.Screen
 import app.saathi.elder.ui.AppViewModel.Stage
@@ -19,8 +23,11 @@ import app.saathi.elder.ui.HealthMetricsScreen
 import app.saathi.elder.ui.HomeScreen
 import app.saathi.elder.ui.LiveScreen
 import app.saathi.elder.ui.LoginScreen
+import app.saathi.elder.ui.MedicinesScreen
+import app.saathi.elder.ui.PeopleScreen
 import app.saathi.elder.ui.PrescriptionFormScreen
-import app.saathi.elder.ui.SaathiColors
+import app.saathi.elder.ui.SaathiGlassBackdrop
+import app.saathi.elder.ui.SaathiTabBar
 import app.saathi.elder.ui.SaathiTheme
 import app.saathi.elder.ui.ScanScreen
 import app.saathi.elder.ui.SettingsScreen
@@ -39,25 +46,49 @@ class MainActivity : ComponentActivity() {
         permissions.launch(wanted.toTypedArray())
 
         setContent {
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = true
+                controller.isAppearanceLightNavigationBars = true
+            }
             SaathiTheme {
-                Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = SaathiColors.Bg) {
-                    // Back: sign-in goes back to the welcome page; any other screen goes back to home.
+                SaathiGlassBackdrop(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                     BackHandler(enabled = vm.stage == Stage.LOGIN || vm.screen != Screen.HOME) {
                         if (vm.screen != Screen.HOME) vm.screen = Screen.HOME else vm.backToWelcome()
                     }
-                    when {
-                        // Settings can be opened from the sign-in page too (to set the server address).
-                        vm.screen == Screen.SETTINGS -> SettingsScreen(vm)
-                        vm.stage == Stage.WELCOME -> WelcomeScreen(vm)
-                        vm.stage == Stage.LOGIN -> LoginScreen(vm)
-                        else -> when (vm.screen) {
-                            Screen.HOME -> HomeScreen(vm)
-                            Screen.TALK -> TalkScreen(vm)
-                            Screen.LIVE -> LiveScreen(vm)
-                            Screen.SCAN -> ScanScreen(vm)
-                            Screen.PRESCRIPTION_FORM -> PrescriptionFormScreen(vm)
-                            Screen.HEALTH_METRICS -> HealthMetricsScreen(vm)
-                            Screen.SETTINGS -> SettingsScreen(vm)
+                    val showTabBar = vm.stage == Stage.APP && vm.screen in setOf(
+                        Screen.HOME,
+                        Screen.MEDICINES,
+                        Screen.PEOPLE,
+                        Screen.SETTINGS,
+                    )
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            when {
+                                // Settings can be opened from the sign-in page too (to set the server address).
+                                vm.screen == Screen.SETTINGS && vm.stage != Stage.APP ->
+                                    SettingsScreen(vm, standalone = true)
+                                vm.stage == Stage.WELCOME -> WelcomeScreen(vm)
+                                vm.stage == Stage.LOGIN -> LoginScreen(vm)
+                                else -> when (vm.screen) {
+                                    Screen.HOME -> HomeScreen(vm)
+                                    Screen.MEDICINES -> MedicinesScreen(vm)
+                                    Screen.PEOPLE -> PeopleScreen(vm)
+                                    Screen.SETTINGS -> SettingsScreen(vm, standalone = false)
+                                    Screen.TALK -> TalkScreen(vm)
+                                    Screen.LIVE -> LiveScreen(vm)
+                                    Screen.SCAN -> ScanScreen(vm)
+                                    Screen.PRESCRIPTION_FORM -> PrescriptionFormScreen(vm)
+                                    Screen.HEALTH_METRICS -> HealthMetricsScreen(vm)
+                                }
+                            }
+                        }
+                        if (showTabBar) {
+                            SaathiTabBar(
+                                current = vm.screen,
+                                lang = vm.lang,
+                                onSelect = { vm.screen = it },
+                            )
                         }
                     }
                 }

@@ -23,6 +23,9 @@ class ServerSettings(context: Context) {
     var cachedStateJson: String?
         get() = prefs.getString("cached_state", null)
         set(value) = prefs.edit().putString("cached_state", value).apply()
+    var familyPin: String
+        get() = prefs.getString("family_pin", null) ?: "1234"
+        set(value) = prefs.edit().putString("family_pin", value).apply()
 
     companion object {
         const val DEFAULT_URL = "http://10.0.2.2:8787"
@@ -89,6 +92,13 @@ class SaathiApi(
     suspend fun cancel(id: String) { call(post("/api/actions/$id/cancel")) }
     suspend fun taken(medicineId: String, time: String) { call(post("/api/medicines/$medicineId/taken", SaathiJson.encodeToString(DoseRequest(time)))) }
     suspend fun later(medicineId: String, time: String) { call(post("/api/medicines/$medicineId/later", SaathiJson.encodeToString(DoseRequest(time)))) }
+    suspend fun updateStock(medicineId: String, pills: Int) { call(post("/api/medicines/$medicineId/stock", SaathiJson.encodeToString(UpdateStockRequest(pills)))) }
+    suspend fun orderMedicine(medicineId: String) { call(post("/api/medicines/$medicineId/order")) }
+    suspend fun markOrderReceived(orderId: String, medicineId: String? = null) {
+        call(post("/api/orders/$orderId/received", SaathiJson.encodeToString(OrderReceivedRequest(medicineId))))
+    }
+    suspend fun addContact(req: AddContactRequest): Contact =
+        SaathiJson.decodeFromString(call(post("/api/contacts", SaathiJson.encodeToString(req))))
     suspend fun sos(reason: String): SosResponse =
         SaathiJson.decodeFromString(call(post("/api/sos", SaathiJson.encodeToString(SosRequest(reason)))))
 }

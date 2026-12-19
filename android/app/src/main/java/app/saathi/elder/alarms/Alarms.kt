@@ -28,6 +28,7 @@ object Alarms {
     private const val PREFS = "saathi_alarms"
     private const val KEY = "schedule"
     private const val KEY_ARMED_AT = "armedAt"
+    private const val KEY_DISABLED_SLOTS = "disabled_slots"
     private const val REARM_AFTER_MS = 6 * 60 * 60 * 1000L
     private val IST = ZoneId.of("Asia/Kolkata")
 
@@ -58,9 +59,23 @@ object Alarms {
      * It only re-arms when the schedule changed, the alarms are gone (force-stop clears them) or the 7-day window is 6 hours old.
      * [force] re-arms regardless (the Settings button). It also passes the server's "taken" doses to the ring ledger.
      */
+    fun isSlotEnabled(context: Context, time: String): Boolean {
+        val disabled = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet(KEY_DISABLED_SLOTS, emptySet()).orEmpty()
+        return time !in disabled
+    }
+
+    fun setSlotEnabled(context: Context, time: String, enabled: Boolean, meds: List<MedicineToday> = emptyList()) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cur = prefs.getStringSet(KEY_DISABLED_SLOTS, emptySet()).orEmpty().toMutableSet()
+        if (enabled) cur.remove(time) else cur.add(time)
+        prefs.edit().putStringSet(KEY_DISABLED_SLOTS, cur).apply()
+        if (meds.isNotEmpty()) schedule(context, meds, force = true)
+    }
+
     fun schedule(context: Context, meds: List<MedicineToday>, force: Boolean = false) {
         RingActions.syncFromServer(context, meds)
-        val slots = slotsFor(meds)
+        val slots = slotsFor(meds).filter { isSlotEnabled(context, it.time) }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val changed = load(context) != slots
         val old = System.currentTimeMillis() - prefs.getLong(KEY_ARMED_AT, 0L) > REARM_AFTER_MS

@@ -46,8 +46,44 @@ data class MedicineToday(
     val times: List<String> = emptyList(),
     val instructions: String = "",
     val stockDays: Int = 0,
+    val productId: String = "",
+    val pills: Int? = null,
     val doses: List<Dose> = emptyList(),
 )
+
+@Serializable
+data class OrderItemDto(
+    val productId: String = "",
+    val name: String = "",
+    val pack: String = "",
+    val qty: Int = 1,
+    val price: Int = 0,
+)
+
+@Serializable
+data class OrderDto(
+    val id: String = "",
+    val items: List<OrderItemDto> = emptyList(),
+    val total: Int = 0,
+    val pharmacy: String = "",
+    val status: String = "placed",
+    val eta: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+data class AddContactRequest(
+    val name: String,
+    val relation: String,
+    val phone: String,
+    val role: String = "family",
+)
+
+@Serializable
+data class UpdateStockRequest(val pills: Int)
+
+@Serializable
+data class OrderReceivedRequest(val medicineId: String? = null)
 
 @Serializable
 data class Appointment(val id: String, val doctorName: String, val specialty: String = "", val clinic: String = "", val time: String)
@@ -172,6 +208,7 @@ data class AppState(
     val contacts: List<Contact> = emptyList(),
     val medicinesToday: List<MedicineToday> = emptyList(),
     val appointments: List<Appointment> = emptyList(),
+    val orders: List<OrderDto> = emptyList(),
     val pending: List<PendingAction> = emptyList(),
     val settings: UserSettingsDto = UserSettingsDto(),
     val prescriptions: List<ScanRecord> = emptyList(),

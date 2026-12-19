@@ -1,0 +1,17 @@
+{
+  "name": "saathi",
+  "private": true,
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c green,cyan \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:phone": "concurrently -n server,web -c green,cyan \"npm run dev -w server\" \"npm run dev:phone -w web\"",
+    "test": "npm test -w server",
+    "build": "npm run build -w web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

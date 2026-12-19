@@ -1,0 +1,9 @@
+{
+  "name": "Saathi",
+  "short_name": "Saathi",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040605",
+  "theme_color": "#040605",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

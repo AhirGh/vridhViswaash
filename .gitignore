@@ -1,0 +1,10 @@
+node_modules
+dist
+server/data/*.json
+.env
+*.log
+*.apk
+.gradle/
+build/
+local.properties
+**/tts-cache/

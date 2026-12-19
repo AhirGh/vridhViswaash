@@ -1,0 +1,149 @@
+package app.saathi.server
+
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.install
+import io.ktor.server.html.respondHtml
+import io.ktor.server.http.content.staticResources
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondRedirect
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+
+@Serializable
+data class StateView(
+    val mode: String,
+    val today: String,
+    val now: String,
+    val elder: Elder,
+    val contacts: List<Contact>,
+    val medicinesToday: List<MedicineToday>,
+    val appointments: List<Appointment>,
+    val orders: List<Order>,
+    val feed: List<FeedEvent>,
+    val alerts: List<Alert>,
+    val checkins: List<Checkin>,
+    val pending: List<PendingAction>,
+)
+
+@Serializable
+data class TalkResponse(val conversationId: String, val reply: String, val actions: List<ClientAction>, val mode: String)
+
+@Serializable
+data class SosResponse(val alert: Alert, val contacts: List<Contact>)
+
+fun buildState(store: Store, mode: String): StateView {
+    val db = store.read()
+    val now = store.now()
+    return StateView(
+        mode = mode,
+        today = istDateKey(now),
+        now = now.toString(),
+        elder = db.elder,
+        contacts = db.contacts.toList(),
+        medicinesToday = medicinesToday(db, now),
+        appointments = upcomingAppointments(db, now),
+        orders = db.orders.take(10),
+        feed = db.feed.take(40),
+        alerts = db.alerts.take(10),
+        checkins = db.checkins.take(7),
+        pending = db.pendingActions.filter { it.status == "awaiting" },
+    )
+}
+
+private suspend fun ApplicationCall.jsonBody(): JsonObject =
+    try {
+        SaathiJson.parseToJsonElement(receiveText()) as? JsonObject ?: JsonObject(emptyMap())
+    } catch (_: Exception) {
+        JsonObject(emptyMap())
+    }
+
+private fun resolveAlert(store: Store, id: String): Boolean = store.update { db ->
+    val a = db.alerts.firstOrNull { it.id == id } ?: return@update false
+    a.status = "resolved"
+    a.steps.add(AlertStep(store.now().toString(), "Marked safe by family"))
+    true
+}
+
+/** The whole server: phone API, family dashboard, static files. */
+fun Application.saathiModule(store: Store, agent: Agent) {
+    install(ContentNegotiation) { json(SaathiJson) }
+    // The Android app calls from its own origin, so allow cross-origin calls.
+    install(CORS) {
+        anyHost()
+        allowMethod(HttpMethod.Post)
+        allowHeader(HttpHeaders.ContentType)
+    }
+
+    routing {
+        staticResources("/static", "static")
+
+        get("/api/state") { call.respond(buildState(store, agent.provider)) }
+
+        post("/api/talk") {
+            val b = call.jsonBody()
+            val text = b.str("text").trim().take(500)
+            if (text.isEmpty()) return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "text is required"))
+            val lang = Lang.fromCode(b.str("lang")) ?: store.read().elder.language
+            val conv = getConversation(b.str("conversationId").ifBlank { null })
+            val reply = shortcutAnswer(conv, text, lang, store) ?: agent.turn?.invoke(conv, text, lang) ?: run {
+                conv.turn += 1
+                offlineTurn(text, lang, ToolCtx(store, conv.id, conv.turn))
+            }
+            call.respond(TalkResponse(conv.id, reply.reply, reply.actions, reply.mode))
+        }
+
+        post("/api/actions/{id}/confirm") {
+            val out = confirmPending(store, call.parameters["id"].orEmpty(), ConfirmBy.Button)
+            call.respond(if (out.isError) HttpStatusCode.Conflict else HttpStatusCode.OK, out)
+        }
+        post("/api/actions/{id}/cancel") {
+            val out = cancelPending(store, call.parameters["id"].orEmpty())
+            call.respond(if (out.isError) HttpStatusCode.Conflict else HttpStatusCode.OK, out)
+        }
+
+        post("/api/medicines/{id}/taken") {
+            val out = markDose(store, call.parameters["id"].orEmpty(), call.jsonBody().str("time"), "taken")
+            call.respond(if (out.isError) HttpStatusCode.BadRequest else HttpStatusCode.OK, out)
+        }
+        post("/api/medicines/{id}/later") {
+            val out = markDose(store, call.parameters["id"].orEmpty(), call.jsonBody().str("time"), "snoozed")
+            call.respond(if (out.isError) HttpStatusCode.BadRequest else HttpStatusCode.OK, out)
+        }
+
+        // The SOS button never waits for the AI.
+        post("/api/sos") {
+            val reason = call.jsonBody().str("reason").ifBlank { "SOS button held" }.take(120)
+            val alert = raiseSos(store, reason)
+            call.respond(SosResponse(alert, store.read().contacts.sortedBy { it.notifyOrder }))
+        }
+
+        post("/api/alerts/{id}/resolve") {
+            val ok = resolveAlert(store, call.parameters["id"].orEmpty())
+            call.respond(if (ok) HttpStatusCode.OK else HttpStatusCode.NotFound, obj("ok" to ok))
+        }
+
+        post("/api/reset") {
+            store.reset()
+            call.respond(obj("ok" to true))
+        }
+
+        // Family dashboard (server-rendered; refreshes itself every few seconds).
+        get("/") { call.respondRedirect("/family") }
+        get("/family") { call.respondHtml { familyPage(buildState(store, agent.provider)) } }
+        post("/family/alerts/{id}/resolve") {
+            resolveAlert(store, call.parameters["id"].orEmpty())
+            call.respondRedirect("/family")
+        }
+    }
+}

@@ -9,50 +9,63 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import app.saathi.elder.data.Lang
 import app.saathi.elder.data.ServerSettings
+import app.saathi.elder.ui.BigButton
+import app.saathi.elder.ui.OutlineBigButton
 import app.saathi.elder.ui.SaathiColors
+import app.saathi.elder.ui.SaathiGlassBackdrop
 import app.saathi.elder.ui.SaathiShapes
 import app.saathi.elder.ui.SaathiTheme
+import app.saathi.elder.ui.SaathiTime
+import app.saathi.elder.ui.saathiCautionCard
+import app.saathi.elder.ui.saathiGlassCard
+import app.saathi.elder.ui.saathiMintCard
 import kotlinx.coroutines.delay
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
- * The full-screen medicine alarm. It opens over the lock screen, rings on the alarm volume, and has two big buttons.
- * It talks only to RingActions, so it does not depend on the rest of the app or on the network.
- * Back or the 60-second timeout silences it but does NOT count as taken: the next reminder still comes.
+ * Full-screen medicine alarm migrated to Saathi Glass (bright mint-white glass for immediate daylight/morning readability).
+ * Opens over the lock screen and talks only to RingActions.
  */
 class RingActivity : ComponentActivity() {
     private lateinit var ringer: Ringer
     private var ring by mutableStateOf<Ringing?>(null)
 
-    /** One ring on screen. A new reminder for the same dose replaces it (new [token], so the sound restarts). */
     private data class Ringing(val info: RingInfo, val token: Long = System.nanoTime())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,41 +82,50 @@ class RingActivity : ComponentActivity() {
             override fun handleOnBackPressed() = silenceAndLeave()
         })
 
-        val text = RingTexts.of(Lang.from(ServerSettings(this).langCode))
+        val lang = Lang.from(ServerSettings(this).langCode)
+        val text = RingTexts.of(lang)
         setContent {
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                controller.isAppearanceLightStatusBars = true
+                controller.isAppearanceLightNavigationBars = true
+            }
             SaathiTheme {
-                val now = ring
-                if (now != null) {
-                    var done by remember(now.token) { mutableStateOf<String?>(null) }
-                    // The sound: eases in on the first ring, full at once on later ones, quiet after a minute.
-                    LaunchedEffect(now.token) {
-                        ringer.start(now.info.level)
-                        for (s in 0..RingPolicy.SCREEN_RING_SECONDS) {
-                            ringer.setVolume(RingPolicy.volume(now.info.level, s))
-                            delay(1_000)
+                SaathiGlassBackdrop(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    val now = ring
+                    if (now != null) {
+                        var done by remember(now.token) { mutableStateOf<String?>(null) }
+                        LaunchedEffect(now.token) {
+                            ringer.start(now.info.level)
+                            for (s in 0..RingPolicy.SCREEN_RING_SECONDS) {
+                                ringer.setVolume(RingPolicy.volume(now.info.level, s))
+                                delay(1_000)
+                            }
+                            ringer.stop()
                         }
-                        ringer.stop()
+                        LaunchedEffect(now.token) {
+                            if (RingActions.takenOnServer(applicationContext, now.info)) { ringer.stop(); finish() }
+                        }
+                        LaunchedEffect(done) {
+                            if (done != null) { delay(1_800); finish() }
+                        }
+                        val ledgerNow = RingLedger(this@RingActivity)
+                        val canSnooze = RingPolicy.canSnooze(ledgerNow.snoozes(ledgerNow.key(now.info.date, now.info.time)))
+                        RingScreen(
+                            info = now.info,
+                            lang = lang,
+                            text = text,
+                            canSnooze = canSnooze,
+                            done = done,
+                            onTaken = { ringer.stop(); RingActions.taken(this@RingActivity, now.info); done = text.thanks },
+                            onLater = { ringer.stop(); if (RingActions.later(this@RingActivity, now.info)) done = text.snoozed },
+                        )
                     }
-                    // If she already took it somewhere else (the home screen), say nothing and go.
-                    LaunchedEffect(now.token) {
-                        if (RingActions.takenOnServer(applicationContext, now.info)) { ringer.stop(); finish() }
-                    }
-                    LaunchedEffect(done) {
-                        if (done != null) { delay(1_800); finish() }
-                    }
-                    val ledgerNow = RingLedger(this@RingActivity)
-                    val canSnooze = RingPolicy.canSnooze(ledgerNow.snoozes(ledgerNow.key(now.info.date, now.info.time)))
-                    RingScreen(
-                        info = now.info, text = text, canSnooze = canSnooze, done = done,
-                        onTaken = { ringer.stop(); RingActions.taken(this@RingActivity, now.info); done = text.thanks },
-                        onLater = { ringer.stop(); if (RingActions.later(this@RingActivity, now.info)) done = text.snoozed },
-                    )
                 }
             }
         }
     }
 
-    /** The next reminder for a dose arrives while this screen is still open (singleTask): show it and ring again. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -114,7 +136,6 @@ class RingActivity : ComponentActivity() {
     }
 
     private fun accept(info: RingInfo) {
-        // The loud notification would keep ringing under this screen. The screen has its own sound now.
         RingNotifier.cancel(this, info.time)
         ring = Ringing(info)
     }
@@ -145,59 +166,137 @@ class RingActivity : ComponentActivity() {
 @Composable
 private fun RingScreen(
     info: RingInfo,
+    lang: Lang,
     text: RingText,
     canSnooze: Boolean,
     done: String?,
     onTaken: () -> Unit,
     onLater: () -> Unit,
 ) {
-    val clock = remember(info.time) {
-        runCatching { LocalTime.parse(info.time).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)) }.getOrDefault(info.time)
-    }
+    val clock = remember(info.time, lang) { SaathiTime.formatSlot(lang, info.time) }
     Column(
-        Modifier.fillMaxSize().background(SaathiColors.Bg).padding(horizontal = 24.dp, vertical = 32.dp),
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text(text.title, color = SaathiColors.Amber, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            Text(clock, color = SaathiColors.Green, fontSize = 64.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(20.dp))
-            info.names.forEach {
-                Text(it, color = SaathiColors.Text, fontSize = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp))
-            }
-            if (done == null) {
-                if (info.level > 0) {
-                    Spacer(Modifier.height(20.dp))
-                    Text(text.reminderOf(info.level + 1), color = SaathiColors.Amber, fontSize = 22.sp, textAlign = TextAlign.Center)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .saathiGlassCard(
+                        SaathiShapes.Hero,
+                        elevation = 20.dp,
+                        topAlpha = 0.92f,
+                        bottomAlpha = 0.80f,
+                    )
+                    .padding(horizontal = 20.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    Modifier
+                        .clip(SaathiShapes.Pill)
+                        .background(SaathiColors.AmberBg)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = SaathiColors.Amber, modifier = Modifier.size(20.dp))
+                    Text(text.title, color = SaathiColors.Amber, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 }
-                if (RingPolicy.isLastLevel(info.level)) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(text.lastWarning, color = SaathiColors.Amber, fontSize = 20.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
+
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .saathiMintCard(RoundedCornerShape(22.dp), elevation = 6.dp)
+                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                ) {
+                    Text(clock, color = SaathiColors.Green, fontSize = 44.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
-            } else {
-                Spacer(Modifier.height(28.dp))
-                Text(done, color = SaathiColors.Green, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+
+                info.names.forEach { med ->
+                    Text(
+                        SaathiTime.nonBreakingDose(med),
+                        color = SaathiColors.Text,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                if (done == null) {
+                    if (info.level > 0 || RingPolicy.isLastLevel(info.level)) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .saathiCautionCard(SaathiShapes.Small, elevation = 2.dp)
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (info.level > 0) {
+                                Text(text.reminderOf(info.level + 1), color = SaathiColors.Amber, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            }
+                            if (RingPolicy.isLastLevel(info.level)) {
+                                Text(text.lastWarning, color = SaathiColors.Amber, fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
+                } else {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .saathiMintCard(SaathiShapes.Small, elevation = 2.dp)
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.Check, contentDescription = null, tint = SaathiColors.Green, modifier = Modifier.size(24.dp))
+                        Text(
+                            " $done",
+                            color = SaathiColors.GreenDark,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
+
         if (done == null) {
-            Button(
-                onClick = onTaken, shape = SaathiShapes.Pill,
-                colors = ButtonDefaults.buttonColors(containerColor = SaathiColors.Green, contentColor = SaathiColors.InkOnGreen),
-                modifier = Modifier.fillMaxWidth().height(96.dp),
-            ) { Text(text.taken, fontSize = 34.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.height(14.dp))
+            BigButton(
+                text = text.taken,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 84.dp),
+                icon = Icons.Outlined.Check,
+                shape = SaathiShapes.Pill,
+                onClick = onTaken,
+            )
             if (canSnooze) {
-                Spacer(Modifier.height(14.dp))
-                OutlinedButton(
-                    onClick = onLater, shape = SaathiShapes.Pill,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = SaathiColors.Text),
-                    modifier = Modifier.fillMaxWidth().height(72.dp),
-                ) { Text(text.later, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
-                Text(text.laterNote, color = SaathiColors.Muted, fontSize = 16.sp, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(12.dp))
+                OutlineBigButton(
+                    text = text.later,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
+                    icon = Icons.Outlined.Schedule,
+                    shape = SaathiShapes.Pill,
+                    onClick = onLater,
+                )
+                Text(
+                    text.laterNote,
+                    color = SaathiColors.Muted,
+                    fontSize = 15.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
     }

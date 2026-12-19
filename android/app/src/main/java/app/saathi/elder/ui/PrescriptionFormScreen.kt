@@ -46,9 +46,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -382,478 +382,458 @@ fun PrescriptionFormScreen(vm: AppViewModel) {
         meds = meds.map { if (it.id == id) transform(it) else it }
     }
 
+    LaunchedEffect(Unit) {
+        vm.pendingScanForForm?.let { incoming ->
+            vm.pendingScanForForm = null
+            applyScanReply(incoming)
+        }
+    }
+
     val needsForcedConfirm = PrescriptionFormLogic.requiresForcedDoubleCheck(scanConfidence)
     val canSave = !saving && !scanning && (!needsForcedConfirm || userDoubleChecked)
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        // Top header bar
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+    Column(Modifier.fillMaxSize()) {
+        SaathiTopBar(
+            title = S.RX_FORM_TITLE.text(lang),
+            subtitle = S.RX_FORM_SUBTITLE.text(lang),
         ) {
-            Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(
-                    S.RX_FORM_TITLE.text(lang),
-                    color = SaathiColors.Text,
-                    fontSize = 24.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "Upload a prescription or build a custom daily routine",
-                    color = SaathiColors.Muted,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                )
-            }
             RoundIconButton(Icons.Outlined.Close, S.CLOSE.text(lang)) {
                 vm.screen = AppViewModel.Screen.HOME
             }
         }
 
-        AnimatedVisibility(visible = errorMsg != null) {
-            errorMsg?.let { msg ->
-                Text(
-                    msg,
-                    color = SaathiColors.Amber,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(SaathiShapes.Small)
-                        .background(SaathiColors.AmberBg)
-                        .border(1.dp, SaathiColors.AmberLine, SaathiShapes.Small)
-                        .padding(14.dp),
-                )
-            }
-        }
-
-        // Saved confirmation view
-        savedResult?.let { done ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(SaathiShapes.Card)
-                    .background(SaathiColors.GreenDeep)
-                    .border(1.5.dp, SaathiColors.GreenLine, SaathiShapes.Card)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = SaathiColors.Green, modifier = Modifier.size(28.dp))
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            AnimatedVisibility(visible = errorMsg != null) {
+                errorMsg?.let { msg ->
                     Text(
-                        done.prescription.title.ifBlank { "Prescription saved" },
-                        color = SaathiColors.Text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Text(
-                    S.RX_FORM_SAVED.text(lang),
-                    color = SaathiColors.Text,
-                    fontSize = 16.sp,
-                    lineHeight = 23.sp,
-                )
-                if (done.added.isNotEmpty() || done.updated.isNotEmpty()) {
-                    Text(
-                        buildString {
-                            if (done.added.isNotEmpty()) append("Added: ${done.added.joinToString(", ")}. ")
-                            if (done.updated.isNotEmpty()) append("Updated: ${done.updated.joinToString(", ")}.")
-                        }.trim(),
-                        color = SaathiColors.Muted,
+                        msg,
+                        color = SaathiColors.Amber,
                         fontSize = 15.sp,
                         lineHeight = 21.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .saathiCautionCard(SaathiShapes.Small, elevation = 4.dp)
+                            .padding(14.dp),
                     )
                 }
-                BigButton(S.BACK_HOME.text(lang), Modifier.fillMaxWidth()) {
-                    vm.screen = AppViewModel.Screen.HOME
-                }
-                OutlineBigButton("Add another prescription", Modifier.fillMaxWidth()) {
-                    resetToManual()
-                }
             }
-            return@Column
-        }
 
-        // 1. Optional Gemini Vision Prescription Upload Section
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(SaathiShapes.Card)
-                .background(SaathiColors.Surface)
-                .border(1.dp, SaathiColors.Border2, SaathiShapes.Card)
-                .animateContentSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SectionLabel("Gemini prescription reader (optional)")
-            Text(
-                "Upload a prescription photo to fill the form automatically, or skip this and type your routine manually below.",
-                color = SaathiColors.Text,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
-            )
-
-            if (scanning) {
+            // Saved confirmation view
+            savedResult?.let { done ->
                 Column(
-                    Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    Modifier
+                        .fillMaxWidth()
+                        .saathiMintCard(SaathiShapes.Card)
+                        .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator(color = SaathiColors.Green, trackColor = SaathiColors.GreenDeep)
-                    Text("Gemini is carefully reading the prescription…", color = SaathiColors.Text, fontSize = 16.sp)
-                }
-            } else {
-                // Vertically stacked so labels never wrap awkwardly on narrow mobile screens
-                BigButton(
-                    text = S.TAKE_PHOTO.text(lang),
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !saving,
-                    icon = Icons.Outlined.PhotoCamera,
-                ) {
-                    runCatching {
-                        val file = File(context.cacheDir, "scan/rx.jpg").also { it.parentFile?.mkdirs() }
-                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                        captureUri = uri
-                        cameraLauncher.launch(uri)
-                    }.onFailure {
-                        errorMsg = "Camera unavailable on this device. Choose an image from gallery instead."
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = SaathiColors.Green, modifier = Modifier.size(28.dp))
+                        Text(
+                            done.prescription.title.ifBlank { "Prescription saved" },
+                            color = SaathiColors.Text,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Text(
+                        S.RX_FORM_SAVED.text(lang),
+                        color = SaathiColors.Text,
+                        fontSize = 16.sp,
+                        lineHeight = 23.sp,
+                    )
+                    if (done.added.isNotEmpty() || done.updated.isNotEmpty()) {
+                        Text(
+                            buildString {
+                                if (done.added.isNotEmpty()) append("Added: ${done.added.joinToString(", ")}. ")
+                                if (done.updated.isNotEmpty()) append("Updated: ${done.updated.joinToString(", ")}.")
+                            }.trim(),
+                            color = SaathiColors.Muted,
+                            fontSize = 15.sp,
+                            lineHeight = 21.sp,
+                        )
+                    }
+                    BigButton(S.MEDS_TITLE.text(lang), Modifier.fillMaxWidth()) {
+                        vm.screen = AppViewModel.Screen.MEDICINES
+                    }
+                    OutlineBigButton("Add another prescription", Modifier.fillMaxWidth()) {
+                        resetToManual()
                     }
                 }
-                OutlineBigButton(
-                    text = "Upload from gallery",
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !saving,
-                    icon = Icons.Outlined.Image,
-                ) {
-                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }
-                if (scanConfidence != "manual") {
-                    Text(
-                        "Clear scan & switch to manual entry",
-                        color = SaathiColors.Green,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clickable { resetToManual() }
-                            .padding(vertical = 10.dp),
-                    )
-                }
+                return@Column
             }
-        }
 
-        // 2. Cautious Confidence Metric Card (visible when Gemini scanned an image)
-        AnimatedVisibility(visible = scanConfidence != "manual") {
-            ConfidenceMetricCard(
-                confidence = scanConfidence,
-                score = scanConfidenceScore ?: 60,
-                cautionNote = scanCautionNote,
-                requiresConfirmation = needsForcedConfirm,
-            )
-        }
-
-        // 3. Prescription Identity Form Fields
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(SaathiShapes.Card)
-                .background(SaathiColors.Surface)
-                .border(1.dp, SaathiColors.Border2, SaathiShapes.Card)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SectionLabel("Prescription details")
-            FormInputField(
-                value = prescriptionName,
-                onValueChange = { prescriptionName = it; errorMsg = null },
-                label = "Prescription name",
-                placeholder = "e.g. Morning Heart Rx or Dr. Sen Dec 19",
-            )
-            FormInputField(
-                value = doctorNotes,
-                onValueChange = { doctorNotes = it },
-                label = "Doctor or notes (optional)",
-                placeholder = "e.g. Dr. Sen · review in 2 weeks",
-            )
-        }
-
-        // 4. Medication & Multi-Time Routine Schedule Maker
-        val pastMeds = vm.state?.medicineHistory.orEmpty()
-        val savedForms = vm.state?.prescriptions.orEmpty()
-        if (pastMeds.isNotEmpty() || savedForms.isNotEmpty()) {
+            // 1. Optional Gemini Vision Prescription Upload Section
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(SaathiShapes.Card)
-                    .background(SaathiColors.Surface)
-                    .border(1.dp, SaathiColors.Border2, SaathiShapes.Card)
+                    .saathiGlassCard(SaathiShapes.Card)
+                    .animateContentSize()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SectionLabel("Quick-add from history & saved forms")
-                if (pastMeds.isNotEmpty()) {
-                    Text(
-                        "Tap any past medicine & dosage to add it to this form:",
-                        color = SaathiColors.Muted,
-                        fontSize = 14.sp,
-                    )
-                    pastMeds.take(6).forEach { entry ->
-                        val timesLabel = if (entry.lastTimes.isEmpty()) "as needed"
-                        else entry.lastTimes.joinToString(", ") { PrescriptionFormLogic.formatTime12h(it) }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(SaathiShapes.Small)
-                                .background(SaathiColors.Surface2)
-                                .border(1.dp, SaathiColors.Border2, SaathiShapes.Small)
-                                .clickable {
-                                    val incoming = PrescriptionFormLogic.draftFromHistoryEntry(entry, ::allocId)
-                                    val blankFirst = meds.size == 1 && meds[0].name.isBlank() && meds[0].dose.isBlank()
-                                    meds = if (blankFirst) listOf(incoming) else meds + incoming
-                                    errorMsg = null
+                SectionLabel("Gemini prescription reader (optional)")
+                Text(
+                    "Upload a prescription photo to fill the form automatically, or skip this and type your routine manually below.",
+                    color = SaathiColors.Muted,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                )
+
+                if (scanning) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(color = SaathiColors.Green, trackColor = SaathiColors.GreenDeep)
+                        Text("Gemini is carefully reading the prescription…", color = SaathiColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    BigButton(
+                        text = S.TAKE_PHOTO.text(lang),
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !saving,
+                        icon = Icons.Outlined.PhotoCamera,
+                    ) {
+                        runCatching {
+                            val file = File(context.cacheDir, "scan/rx.jpg").also { it.parentFile?.mkdirs() }
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+                            captureUri = uri
+                            cameraLauncher.launch(uri)
+                        }.onFailure {
+                            errorMsg = "Camera unavailable on this device. Choose an image from gallery instead."
+                        }
+                    }
+                    OutlineBigButton(
+                        text = "Upload from gallery",
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !saving,
+                        icon = Icons.Outlined.Image,
+                    ) {
+                        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }
+                    if (scanConfidence != "manual") {
+                        Text(
+                            "Clear scan & switch to manual entry",
+                            color = SaathiColors.Green,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clickable { resetToManual() }
+                                .padding(vertical = 10.dp),
+                        )
+                    }
+                }
+            }
+
+            // 2. Cautious Confidence Metric Card (visible when Gemini scanned an image)
+            AnimatedVisibility(visible = scanConfidence != "manual") {
+                ConfidenceMetricCard(
+                    confidence = scanConfidence,
+                    score = scanConfidenceScore ?: 60,
+                    cautionNote = scanCautionNote,
+                    requiresConfirmation = needsForcedConfirm,
+                )
+            }
+
+            // 3. Prescription Identity Form Fields
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .saathiGlassCard(SaathiShapes.Card)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SectionLabel("Prescription details")
+                FormInputField(
+                    value = prescriptionName,
+                    onValueChange = { prescriptionName = it; errorMsg = null },
+                    label = "Prescription name",
+                    placeholder = "e.g. Morning Heart Rx or Dr. Sen Dec 19",
+                )
+                FormInputField(
+                    value = doctorNotes,
+                    onValueChange = { doctorNotes = it },
+                    label = "Doctor or notes (optional)",
+                    placeholder = "e.g. Dr. Sen · review in 2 weeks",
+                )
+            }
+
+            // 4. Quick-add from history & saved forms
+            val pastMeds = vm.state?.medicineHistory.orEmpty()
+            val savedForms = vm.state?.prescriptions.orEmpty()
+            if (pastMeds.isNotEmpty() || savedForms.isNotEmpty()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .saathiGlassCard(SaathiShapes.Card)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SectionLabel("Quick-add from history & saved forms")
+                    if (pastMeds.isNotEmpty()) {
+                        Text(
+                            "Tap any past medicine & dosage to add it to this form:",
+                            color = SaathiColors.Muted,
+                            fontSize = 14.sp,
+                        )
+                        pastMeds.take(6).forEach { entry ->
+                            val timesLabel = if (entry.lastTimes.isEmpty()) "as needed"
+                            else entry.lastTimes.joinToString(", ") { PrescriptionFormLogic.formatTime12h(it) }
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(SaathiShapes.Small)
+                                    .background(Color.White)
+                                    .border(1.dp, SaathiColors.Border, SaathiShapes.Small)
+                                    .clickable {
+                                        val incoming = PrescriptionFormLogic.draftFromHistoryEntry(entry, ::allocId)
+                                        val blankFirst = meds.size == 1 && meds[0].name.isBlank() && meds[0].dose.isBlank()
+                                        meds = if (blankFirst) listOf(incoming) else meds + incoming
+                                        errorMsg = null
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        "${entry.name} ${entry.dose}".trim(),
+                                        color = SaathiColors.Text,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        "$timesLabel · taken ${entry.totalDosesTaken}x · saved ${entry.prescriptionCount}x",
+                                        color = SaathiColors.Muted,
+                                        fontSize = 13.sp,
+                                    )
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    "${entry.name} ${entry.dose}".trim(),
-                                    color = SaathiColors.Text,
+                                    "+ Add",
+                                    color = SaathiColors.Green,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                Text(
-                                    "$timesLabel · taken ${entry.totalDosesTaken}x · saved ${entry.prescriptionCount}x",
-                                    color = SaathiColors.Muted,
-                                    fontSize = 13.sp,
-                                )
                             }
-                            Text(
-                                "+ Add",
-                                color = SaathiColors.Green,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
                         }
                     }
-                }
-                if (savedForms.isNotEmpty()) {
-                    Text(
-                        "Or reuse a complete saved prescription form:",
-                        color = SaathiColors.Muted,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    savedForms.take(4).forEach { rx ->
-                        val title = rx.title.ifBlank { rx.doctor.ifBlank { "Saved prescription" } }
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(SaathiShapes.Small)
-                                .background(SaathiColors.GreenDeep)
-                                .border(1.dp, SaathiColors.GreenLine, SaathiShapes.Small)
-                                .clickable {
-                                    prescriptionName = title
-                                    if (rx.notes.isNotBlank()) doctorNotes = rx.notes
-                                    meds = PrescriptionFormLogic.draftsFromSavedPrescription(rx, ::allocId)
-                                    scanConfidence = "manual"
-                                    scanConfidenceScore = null
-                                    pendingActionId = null
-                                    userDoubleChecked = false
-                                    errorMsg = null
+                    if (savedForms.isNotEmpty()) {
+                        Text(
+                            "Or reuse a complete saved prescription form:",
+                            color = SaathiColors.Muted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        savedForms.take(4).forEach { rx ->
+                            val title = rx.title.ifBlank { rx.doctor.ifBlank { "Saved prescription" } }
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(SaathiShapes.Small)
+                                    .background(SaathiColors.MintBg)
+                                    .border(1.dp, SaathiColors.GreenLine, SaathiShapes.Small)
+                                    .clickable {
+                                        prescriptionName = title
+                                        if (rx.notes.isNotBlank()) doctorNotes = rx.notes
+                                        meds = PrescriptionFormLogic.draftsFromSavedPrescription(rx, ::allocId)
+                                        scanConfidence = "manual"
+                                        scanConfidenceScore = null
+                                        pendingActionId = null
+                                        userDoubleChecked = false
+                                        errorMsg = null
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(title, color = SaathiColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "${rx.medicines.size} meds: ${rx.medicines.joinToString(", ") { it.name }}",
+                                        color = SaathiColors.Muted,
+                                        fontSize = 13.sp,
+                                    )
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(title, color = SaathiColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text(
-                                    "${rx.medicines.size} meds: ${rx.medicines.joinToString(", ") { it.name }}",
-                                    color = SaathiColors.Muted,
-                                    fontSize = 13.sp,
-                                )
+                                Text("Load", color = SaathiColors.Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text("Load", color = SaathiColors.Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
-        }
 
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Medications & schedule",
-                color = SaathiColors.Text,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "${meds.size} ${if (meds.size == 1) "item" else "items"}",
-                color = SaathiColors.Muted,
-                fontSize = 15.sp,
-            )
-        }
-
-        meds.forEachIndexed { idx, med ->
-            MedicationScheduleCard(
-                index = idx,
-                med = med,
-                canRemove = meds.size > 1,
-                fromScan = scanConfidence != "manual",
-                onChange = { updated ->
-                    errorMsg = null
-                    updateMed(med.id) { updated }
-                },
-                onRemove = {
-                    meds = meds.filterNot { it.id == med.id }
-                },
-            )
-        }
-
-        OutlineBigButton(
-            text = "Add another medication",
-            modifier = Modifier.fillMaxWidth(),
-            enabled = meds.size < 12 && !saving,
-            icon = Icons.Outlined.Add,
-        ) {
-            meds = meds + MedicationDraft(id = allocId())
-        }
-
-        Hairline()
-
-        // 5. Mandatory Confirmation Gate for Medium or Low Confidence
-        AnimatedVisibility(visible = needsForcedConfirm) {
-            val isLow = scanConfidence == "low"
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(SaathiShapes.Card)
-                    .background(SaathiColors.AmberBg)
-                    .border(1.5.dp, SaathiColors.Amber, SaathiShapes.Card)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = SaathiColors.Amber, modifier = Modifier.size(26.dp))
-                    Text(
-                        if (isLow) "Low confidence — double-check required"
-                        else "Medium confidence — double-check required",
-                        color = SaathiColors.Amber,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
                 Text(
-                    "Saathi grades prescriptions on the cautious side so dosages and intake times are never guessed. Compare every medicine name, strength, and time above with your physical paper before saving.",
+                    "Medications & schedule",
                     color = SaathiColors.Text,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
                 )
-                Row(
+                Text(
+                    "${meds.size} ${if (meds.size == 1) "item" else "items"}",
+                    color = SaathiColors.Muted,
+                    fontSize = 15.sp,
+                )
+            }
+
+            meds.forEachIndexed { idx, med ->
+                MedicationScheduleCard(
+                    index = idx,
+                    med = med,
+                    canRemove = meds.size > 1,
+                    fromScan = scanConfidence != "manual",
+                    onChange = { updated ->
+                        errorMsg = null
+                        updateMed(med.id) { updated }
+                    },
+                    onRemove = {
+                        meds = meds.filterNot { it.id == med.id }
+                    },
+                )
+            }
+
+            OutlineBigButton(
+                text = "Add another medication",
+                modifier = Modifier.fillMaxWidth(),
+                enabled = meds.size < 12 && !saving,
+                icon = Icons.Outlined.Add,
+            ) {
+                meds = meds + MedicationDraft(id = allocId())
+            }
+
+            Hairline()
+
+            // 5. Mandatory Confirmation Gate for Medium or Low Confidence
+            AnimatedVisibility(visible = needsForcedConfirm) {
+                val isLow = scanConfidence == "low"
+                Column(
                     Modifier
                         .fillMaxWidth()
-                        .minTouchConfirmRow(checked = userDoubleChecked) {
-                            userDoubleChecked = !userDoubleChecked
-                            errorMsg = null
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .saathiCautionCard(SaathiShapes.Card)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Checkbox(
-                        checked = userDoubleChecked,
-                        onCheckedChange = {
-                            userDoubleChecked = it
-                            errorMsg = null
-                        },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = SaathiColors.Green,
-                            uncheckedColor = SaathiColors.Amber,
-                            checkmarkColor = SaathiColors.InkOnGreen,
-                        ),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = SaathiColors.Amber, modifier = Modifier.size(26.dp))
+                        Text(
+                            if (isLow) "Low confidence — double-check required"
+                            else "Medium confidence — double-check required",
+                            color = SaathiColors.Amber,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                     Text(
-                        "I have double-checked all medication names, dosages, and schedule times.",
+                        "Saathi grades prescriptions on the cautious side so dosages and intake times are never guessed. Compare every medicine name, strength, and time above with your physical paper before saving.",
                         color = SaathiColors.Text,
                         fontSize = 15.sp,
                         lineHeight = 21.sp,
-                        fontWeight = FontWeight.Bold,
                     )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .minTouchConfirmRow(checked = userDoubleChecked) {
+                                userDoubleChecked = !userDoubleChecked
+                                errorMsg = null
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Checkbox(
+                            checked = userDoubleChecked,
+                            onCheckedChange = {
+                                userDoubleChecked = it
+                                errorMsg = null
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = SaathiColors.Green,
+                                uncheckedColor = SaathiColors.Amber,
+                                checkmarkColor = Color.White,
+                            ),
+                        )
+                        Text(
+                            "I have double-checked all medication names, dosages, and schedule times.",
+                            color = SaathiColors.Text,
+                            fontSize = 15.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
-        }
 
-        // 6. Save & Schedule Reminders
-        BigButton(
-            text = when {
-                saving -> "Saving routine…"
-                needsForcedConfirm && !userDoubleChecked -> "Confirm check box above to save"
-                else -> S.RX_FORM_SAVE.text(lang)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = canSave,
-            icon = if (canSave && !saving) Icons.Outlined.CheckCircle else null,
-        ) {
-            val validationError = PrescriptionFormLogic.validateDrafts(meds, scanConfidence, userDoubleChecked)
-            if (validationError != null) {
-                errorMsg = validationError
-                return@BigButton
-            }
-            saving = true
-            errorMsg = null
-            val request = PrescriptionFormLogic.buildSaveRequest(
-                prescriptionName = prescriptionName,
-                doctorNotes = doctorNotes,
-                pendingActionId = pendingActionId,
-                scanConfidence = scanConfidence,
-                scanConfidenceScore = scanConfidenceScore,
-                userDoubleChecked = userDoubleChecked,
-                meds = meds,
-            )
-            scope.launch {
-                runCatching { vm.api.savePrescription(request) }
-                    .onSuccess { res ->
-                        vm.refresh()
-                        savedResult = res
-                    }
-                    .onFailure { e ->
-                        errorMsg = when (e) {
-                            is UnauthorizedException -> "Please sign in first."
-                            is ApiException -> e.message?.substringAfter(": ") ?: "Could not save prescription."
-                            else -> "Could not reach the server to save reminders."
+            // 6. Save & Schedule Reminders
+            BigButton(
+                text = when {
+                    saving -> "Saving routine…"
+                    needsForcedConfirm && !userDoubleChecked -> "Confirm check box above to save"
+                    else -> S.RX_FORM_SAVE.text(lang)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = canSave,
+                icon = if (canSave && !saving) Icons.Outlined.CheckCircle else null,
+            ) {
+                val validationError = PrescriptionFormLogic.validateDrafts(meds, scanConfidence, userDoubleChecked)
+                if (validationError != null) {
+                    errorMsg = validationError
+                    return@BigButton
+                }
+                saving = true
+                errorMsg = null
+                val request = PrescriptionFormLogic.buildSaveRequest(
+                    prescriptionName = prescriptionName,
+                    doctorNotes = doctorNotes,
+                    pendingActionId = pendingActionId,
+                    scanConfidence = scanConfidence,
+                    scanConfidenceScore = scanConfidenceScore,
+                    userDoubleChecked = userDoubleChecked,
+                    meds = meds,
+                )
+                scope.launch {
+                    runCatching { vm.api.savePrescription(request) }
+                        .onSuccess { res ->
+                            vm.refresh()
+                            savedResult = res
                         }
-                    }
-                saving = false
+                        .onFailure { e ->
+                            errorMsg = when (e) {
+                                is UnauthorizedException -> "Please sign in first."
+                                is ApiException -> e.message?.substringAfter(": ") ?: "Could not save prescription."
+                                else -> "Could not reach the server to save reminders."
+                            }
+                        }
+                    saving = false
+                }
             }
-        }
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
+        }
     }
 }
 
 private fun Modifier.minTouchConfirmRow(checked: Boolean, onToggle: () -> Unit): Modifier =
     this
         .clip(SaathiShapes.Small)
-        .background(if (checked) SaathiColors.GreenDeep else Color.Transparent)
+        .background(if (checked) SaathiColors.GreenDeep else Color.White.copy(alpha = 0.72f))
         .border(
             width = 1.dp,
             color = if (checked) SaathiColors.GreenLine else SaathiColors.AmberLine,
@@ -873,12 +853,10 @@ private fun ConfidenceMetricCard(
 ) {
     val norm = confidence.lowercase()
     val isHigh = norm == "high"
-    val isLow = norm == "low"
-    val bgColor = if (isHigh) SaathiColors.GreenDeep else SaathiColors.AmberBg
-    val borderColor = when {
-        isHigh -> SaathiColors.GreenLine
-        isLow -> SaathiColors.Amber
-        else -> SaathiColors.AmberLine
+    val cardMod = if (isHigh) {
+        Modifier.fillMaxWidth().saathiMintCard(SaathiShapes.Card)
+    } else {
+        Modifier.fillMaxWidth().saathiCautionCard(SaathiShapes.Card)
     }
     val accentColor = if (isHigh) SaathiColors.Green else SaathiColors.Amber
     val badgeTitle = when {
@@ -888,12 +866,7 @@ private fun ConfidenceMetricCard(
     }
 
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(SaathiShapes.Card)
-            .background(bgColor)
-            .border(1.5.dp, borderColor, SaathiShapes.Card)
-            .padding(16.dp),
+        cardMod.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
@@ -901,7 +874,6 @@ private fun ConfidenceMetricCard(
             color = SaathiColors.Muted,
             fontSize = 14.sp,
         )
-        // Vertically stacked badge + progress so small phones never clip
         Text(
             badgeTitle,
             color = accentColor,
@@ -912,7 +884,7 @@ private fun ConfidenceMetricCard(
             progress = { (score.coerceIn(0, 100) / 100f) },
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(SaathiShapes.Pill),
             color = accentColor,
-            trackColor = SaathiColors.Surface2,
+            trackColor = if (isHigh) SaathiColors.MintTrack else SaathiColors.AmberBadgeBg,
         )
         Text(
             cautionNote.ifBlank {
@@ -939,19 +911,18 @@ private fun MedicationScheduleCard(
 ) {
     val context = LocalContext.current
     val cautious = fromScan && med.confidence != "high" && med.confidence != "manual"
-    val borderColor = if (cautious) SaathiColors.AmberLine else SaathiColors.Border2
+    val cardModifier = if (cautious) {
+        Modifier.fillMaxWidth().saathiCautionCard(SaathiShapes.Card)
+    } else {
+        Modifier.fillMaxWidth().saathiGlassCard(SaathiShapes.Card)
+    }
 
     Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(SaathiShapes.Card)
-            .background(SaathiColors.Surface)
-            .border(1.5.dp, borderColor, SaathiShapes.Card)
+        cardModifier
             .animateContentSize()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Vertically stacked card header + badge + remove button for zero text-wrap artifacts
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -968,14 +939,17 @@ private fun MedicationScheduleCard(
                     OutlinedButton(
                         onClick = onRemove,
                         shape = SaathiShapes.Pill,
-                        border = BorderStroke(1.dp, SaathiColors.Border2),
+                        border = BorderStroke(1.dp, SaathiColors.RedLine),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         modifier = Modifier.heightIn(min = 44.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = SaathiColors.Amber),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = SaathiColors.RedBg,
+                            contentColor = SaathiColors.Red,
+                        ),
                     ) {
                         Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Remove", fontSize = 14.sp)
+                        Text("Remove", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1014,12 +988,13 @@ private fun MedicationScheduleCard(
             placeholder = "e.g. 500 mg tablet, 5 ml syrup",
         )
 
-        // Number of times per day (numeric input + accessible steppers synced with dose slots)
+        // Number of times per day
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 "Number of times per day",
                 color = SaathiColors.Muted,
                 fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
             )
             Row(
                 Modifier.fillMaxWidth(),
@@ -1050,6 +1025,7 @@ private fun MedicationScheduleCard(
                         }
                     },
                     modifier = Modifier.weight(1f),
+                    shape = SaathiShapes.Small,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     placeholder = { Text("1 to 8") },
@@ -1075,6 +1051,7 @@ private fun MedicationScheduleCard(
                 else "When to take (${med.times.size} ${if (med.times.size == 1) "time" else "times"} daily)",
                 color = SaathiColors.Muted,
                 fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
             )
 
             med.times.forEachIndexed { slotIdx, slotTime ->
@@ -1083,8 +1060,8 @@ private fun MedicationScheduleCard(
                     Modifier
                         .fillMaxWidth()
                         .clip(SaathiShapes.Small)
-                        .background(SaathiColors.Surface2)
-                        .border(1.dp, if (valid) SaathiColors.Border else SaathiColors.Amber, SaathiShapes.Small)
+                        .background(Color(0xFFF9FBFA))
+                        .border(1.dp, if (valid) SaathiColors.Border else SaathiColors.Red, SaathiShapes.Small)
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -1103,7 +1080,8 @@ private fun MedicationScheduleCard(
                             Modifier
                                 .size(44.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, SaathiColors.Border2, RoundedCornerShape(10.dp))
+                                .background(Color.White)
+                                .border(1.dp, SaathiColors.Border, RoundedCornerShape(10.dp))
                                 .clickable {
                                     val updated = med.times.toMutableList().also { it.removeAt(slotIdx) }
                                     onChange(med.copy(times = updated, timesPerDayText = updated.size.toString()))
@@ -1131,6 +1109,7 @@ private fun MedicationScheduleCard(
                             placeholder = { Text("08:00") },
                             singleLine = true,
                             isError = !valid,
+                            shape = SaathiShapes.Small,
                             modifier = Modifier.weight(1f),
                             colors = saathiFieldColors(),
                         )
@@ -1155,7 +1134,7 @@ private fun MedicationScheduleCard(
                             border = BorderStroke(1.dp, SaathiColors.GreenLine),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = SaathiColors.GreenDeep,
-                                contentColor = SaathiColors.Green,
+                                contentColor = SaathiColors.GreenDark,
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         ) {
@@ -1165,7 +1144,6 @@ private fun MedicationScheduleCard(
                         }
                     }
 
-                    // 2x2 quick-pick slots keep button widths comfortable on small phones
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TimePresetChip("Morning 08:00", slotTime == "08:00", Modifier.weight(1f)) {
                             val updated = med.times.toMutableList().also { it[slotIdx] = "08:00" }
@@ -1199,8 +1177,8 @@ private fun MedicationScheduleCard(
                     shape = SaathiShapes.Pill,
                     border = BorderStroke(1.dp, SaathiColors.GreenLine),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = SaathiColors.GreenDeep,
-                        contentColor = SaathiColors.Green,
+                        containerColor = SaathiColors.MintBg,
+                        contentColor = SaathiColors.GreenDark,
                     ),
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -1235,7 +1213,6 @@ private fun MedicationScheduleCard(
             keyboardType = KeyboardType.Number,
         )
 
-        // Routine preview footer inside each medication card
         val summarySchedule = if (med.times.isEmpty()) "as needed"
         else med.times.joinToString(", ") { PrescriptionFormLogic.formatTime12h(it) }
         Text(
@@ -1259,8 +1236,8 @@ private fun StepperButton(
         Modifier
             .size(54.dp)
             .clip(SaathiShapes.Small)
-            .background(if (enabled) SaathiColors.Surface2 else SaathiColors.Surface)
-            .border(1.dp, if (enabled) SaathiColors.Border2 else SaathiColors.Border, SaathiShapes.Small)
+            .background(if (enabled) Color.White else SaathiColors.Surface2)
+            .border(1.5.dp, if (enabled) SaathiColors.Green else SaathiColors.Border, SaathiShapes.Small)
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description; role = Role.Button },
         contentAlignment = Alignment.Center,
@@ -1268,7 +1245,7 @@ private fun StepperButton(
         Icon(
             icon,
             contentDescription = null,
-            tint = if (enabled) SaathiColors.Green else SaathiColors.Muted,
+            tint = if (enabled) SaathiColors.Green else SaathiColors.Subtle,
             modifier = Modifier.size(24.dp),
         )
     }
@@ -1285,17 +1262,17 @@ private fun TimePresetChip(
         modifier
             .heightIn(min = 44.dp)
             .clip(SaathiShapes.Small)
-            .background(if (selected) SaathiColors.GreenDeep else SaathiColors.Surface)
-            .border(1.dp, if (selected) SaathiColors.GreenLine else SaathiColors.Border2, SaathiShapes.Small)
+            .background(if (selected) SaathiColors.GreenDeep else Color.White)
+            .border(1.dp, if (selected) SaathiColors.Green else SaathiColors.Border, SaathiShapes.Small)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            color = if (selected) SaathiColors.Green else SaathiColors.Text,
+            color = if (selected) SaathiColors.GreenDark else SaathiColors.Text,
             fontSize = 14.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
     }
 }
@@ -1314,22 +1291,9 @@ private fun FormInputField(
         label = { Text(label) },
         placeholder = { Text(placeholder) },
         singleLine = true,
+        shape = SaathiShapes.Small,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth(),
         colors = saathiFieldColors(),
     )
 }
-
-@Composable
-private fun saathiFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = SaathiColors.Green,
-    unfocusedBorderColor = SaathiColors.Border2,
-    errorBorderColor = SaathiColors.Amber,
-    focusedLabelColor = SaathiColors.Green,
-    unfocusedLabelColor = SaathiColors.Muted,
-    focusedTextColor = SaathiColors.Text,
-    unfocusedTextColor = SaathiColors.Text,
-    focusedPlaceholderColor = SaathiColors.Muted,
-    unfocusedPlaceholderColor = SaathiColors.Muted,
-    cursorColor = SaathiColors.Green,
-)

@@ -15,8 +15,11 @@ import androidx.compose.ui.Modifier
 import app.saathi.elder.ui.AppViewModel
 import app.saathi.elder.ui.AppViewModel.Screen
 import app.saathi.elder.ui.HomeScreen
+import app.saathi.elder.ui.LiveScreen
+import app.saathi.elder.ui.LoginScreen
 import app.saathi.elder.ui.SaathiColors
 import app.saathi.elder.ui.SaathiTheme
+import app.saathi.elder.ui.ScanScreen
 import app.saathi.elder.ui.SettingsScreen
 import app.saathi.elder.ui.TalkScreen
 
@@ -35,10 +38,14 @@ class MainActivity : ComponentActivity() {
             SaathiTheme {
                 Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding(), color = SaathiColors.Bg) {
                     BackHandler(enabled = vm.screen != Screen.HOME) { vm.screen = Screen.HOME }
-                    when (vm.screen) {
+                    if (vm.needsLogin && vm.screen != Screen.SETTINGS) {
+                        LoginScreen(vm)
+                    } else when (vm.screen) {
                         Screen.HOME -> HomeScreen(vm)
                         Screen.TALK -> TalkScreen(vm)
                         Screen.SETTINGS -> SettingsScreen(vm)
+                        Screen.LIVE -> LiveScreen(vm)
+                        Screen.SCAN -> ScanScreen(vm)
                     }
                 }
             }

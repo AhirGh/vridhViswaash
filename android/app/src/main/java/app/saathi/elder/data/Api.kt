@@ -28,18 +28,30 @@ class ServerSettings(context: Context) {
 
 class ApiException(message: String) : IOException(message)
 
-class SaathiApi(private val settings: ServerSettings) {
+/** The server wants a login (HTTP 401): the sign-in screen should show. */
+class UnauthorizedException : IOException("sign in required")
+
+/** [tokenProvider] gives the Google/Firebase login token to send, or null when signed out or login is not set up. */
+class SaathiApi(
+    private val settings: ServerSettings,
+    private val tokenProvider: suspend () -> String? = { null },
+) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
         .readTimeout(40, TimeUnit.SECONDS) // the assistant can take a few seconds
         .build()
     private val json = "application/json; charset=utf-8".toMediaType()
 
-    private suspend fun call(request: Request): String = withContext(Dispatchers.IO) {
-        http.newCall(request).execute().use { res ->
-            val text = res.body?.string().orEmpty()
-            if (!res.isSuccessful) throw ApiException("HTTP ${res.code}: ${text.take(200)}")
-            text
+    private suspend fun call(request: Request): String {
+        val token = tokenProvider()
+        val signed = if (token == null) request else request.newBuilder().header("Authorization", "Bearer $token").build()
+        return withContext(Dispatchers.IO) {
+            http.newCall(signed).execute().use { res ->
+                val text = res.body?.string().orEmpty()
+                if (res.code == 401) throw UnauthorizedException()
+                if (!res.isSuccessful) throw ApiException("HTTP ${res.code}: ${text.take(200)}")
+                text
+            }
         }
     }
 
@@ -52,6 +64,10 @@ class SaathiApi(private val settings: ServerSettings) {
 
     suspend fun talk(text: String, lang: Lang, conversationId: String?): TalkReply =
         SaathiJson.decodeFromString(call(post("/api/talk", SaathiJson.encodeToString(TalkRequest(text, lang.code, conversationId)))))
+
+    /** Sends a photo of a prescription (jpeg as base64). The server reads it and returns the medicines plus a yes/no card. */
+    suspend fun scanPrescription(base64: String): ScanReply =
+        SaathiJson.decodeFromString(call(post("/api/prescription/scan", SaathiJson.encodeToString(ScanRequest(base64)))))
 
     suspend fun confirm(id: String) { call(post("/api/actions/$id/confirm")) }
     suspend fun cancel(id: String) { call(post("/api/actions/$id/cancel")) }

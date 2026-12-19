@@ -82,6 +82,24 @@ data class ClientAction(
 )
 
 @Serializable
+data class ScanRequest(val image: String, val mime: String = "image/jpeg")
+
+@Serializable
+data class ScanMed(
+    val name: String,
+    val dose: String = "",
+    val times: List<String> = emptyList(),
+    val instructions: String = "",
+    val confidence: String = "medium",
+)
+
+@Serializable
+data class ScanRecord(val doctor: String = "", val medicines: List<ScanMed> = emptyList())
+
+@Serializable
+data class ScanReply(val prescription: ScanRecord, val pending: PendingAction)
+
+@Serializable
 data class TalkRequest(val text: String, val lang: String, val conversationId: String? = null)
 
 @Serializable

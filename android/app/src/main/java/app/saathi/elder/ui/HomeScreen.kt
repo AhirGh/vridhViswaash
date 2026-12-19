@@ -104,6 +104,10 @@ fun HomeScreen(vm: AppViewModel) {
             Text(S.TRY_HINT.text(lang, mapOf("family" to (family?.name ?: ""))), color = SaathiColors.Muted, fontSize = 15.sp)
         }
 
+        // Real-time talk (a separate module: if it fails, the normal talk above still works)
+        OutlineBigButton("🎙️ Live talk (new)", Modifier.fillMaxWidth()) { vm.screen = AppViewModel.Screen.LIVE }
+        OutlineBigButton("📷 Scan a prescription", Modifier.fillMaxWidth()) { vm.screen = AppViewModel.Screen.SCAN }
+
         // Next medicine
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SaathiColors.GreenDeep)

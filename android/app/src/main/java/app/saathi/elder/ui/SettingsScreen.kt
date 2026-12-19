@@ -50,6 +50,16 @@ fun SettingsScreen(vm: AppViewModel) {
         }
         if (check.isNotEmpty()) Text(check, color = SaathiColors.Text, fontSize = 15.sp)
 
+        Text("Account", color = SaathiColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            vm.accountEmail?.let { "Signed in as $it. Her data is saved under this Google account." }
+                ?: "Not signed in. Sign-in is only needed when the server asks for it.",
+            color = SaathiColors.Muted, fontSize = 14.sp,
+        )
+        if (vm.accountEmail != null) {
+            OutlineBigButton("Sign out", Modifier.fillMaxWidth()) { vm.signOut() }
+        }
+
         Text("Medicine alarms", color = SaathiColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         Text(
             "Alarms ring even when Saathi is closed. On Xiaomi, Realme, Vivo and Oppo phones also set Saathi's battery use to \"No restrictions\", or alarms may not ring.",

@@ -88,7 +88,7 @@ class ShortcutTest {
         val doc = store.read().doctors[0]
         runTool("propose_appointment", obj("doctor_id" to doc.id, "slot" to doc.slots[0]), ToolCtx(store, "convX", 0))
         var aiCalls = 0
-        val agent = Agent("fake") { _, _, _ -> aiCalls++; error("the AI must not be called for a plain yes") }
+        val agent = Agent("fake") { _, _, _, _ -> aiCalls++; error("the AI must not be called for a plain yes") }
 
         val (status, body) = talk(store, agent, """{"conversationId":"convX","text":"haan","lang":"hi"}""")
         assertEquals(HttpStatusCode.OK, status)
@@ -103,7 +103,7 @@ class ShortcutTest {
         val doc = store.read().doctors[0]
         runTool("propose_appointment", obj("doctor_id" to doc.id, "slot" to doc.slots[0]), ToolCtx(store, "convY", 0))
         var aiCalls = 0
-        val agent = Agent("fake") { _, _, _ -> aiCalls++; AgentReply("the fee is 500 rupees", emptyList(), "fake") }
+        val agent = Agent("fake") { _, _, _, _ -> aiCalls++; AgentReply("the fee is 500 rupees", emptyList(), "fake") }
 
         val (_, body) = talk(store, agent, """{"conversationId":"convY","text":"how much is the fee?","lang":"en"}""")
         assertEquals("fake", SaathiJson.parseToJsonElement(body).jsonObject.str("mode"))

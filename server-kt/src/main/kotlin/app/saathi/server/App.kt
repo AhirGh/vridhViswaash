@@ -6,11 +6,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
+import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.html.respondHtml
 import io.ktor.server.http.content.staticResources
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
+import io.ktor.server.request.header
+import io.ktor.server.request.path
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
@@ -75,28 +79,74 @@ private fun resolveAlert(store: Store, id: String): Boolean = store.update { db 
     true
 }
 
-/** The whole server: phone API, family dashboard, static files. */
-fun Application.saathiModule(store: Store, agent: Agent) {
+/** Login off: one shared store (how the tests and the first demos work). */
+fun Application.saathiModule(store: Store, agent: Agent, allowReset: Boolean = true) =
+    saathiModule(UserStores.single(store), agent, allowReset)
+
+/**
+ * The whole server: phone API, family dashboard, static files.
+ * With a [verifier], every /api call (except /api/auth/config) needs "Authorization: Bearer <Firebase ID token>"
+ * and works on that user's own store. [familyUid] picks whose data the family web page shows (it has no login yet).
+ */
+fun Application.saathiModule(
+    stores: UserStores,
+    agent: Agent,
+    allowReset: Boolean = true,
+    verifier: TokenVerifier? = null,
+    familyUid: String? = null,
+) {
     install(ContentNegotiation) { json(SaathiJson) }
     // The Android app calls from its own origin, so allow cross-origin calls.
     install(CORS) {
         anyHost()
         allowMethod(HttpMethod.Post)
         allowHeader(HttpHeaders.ContentType)
+        allowHeader(HttpHeaders.Authorization)
     }
+
+    if (verifier != null) {
+        intercept(ApplicationCallPipeline.Plugins) {
+            val path = call.request.path()
+            if (!path.startsWith("/api/") || path == "/api/auth/config") return@intercept
+            val token = call.request.header(HttpHeaders.Authorization)?.removePrefix("Bearer ")?.trim().orEmpty()
+            val user = if (token.isEmpty()) null else verifier.verify(token)
+            if (user == null) {
+                call.respond(HttpStatusCode.Unauthorized, obj("error" to "sign in required"))
+                finish()
+            } else {
+                call.attributes.put(AuthUserKey, user)
+            }
+        }
+    }
+
+    /** The caller's own store (the shared one when login is off). */
+    fun storeOf(call: ApplicationCall): Store =
+        call.attributes.getOrNull(AuthUserKey)?.let { stores.forUser(it.uid) } ?: stores.default
+
+    fun familyStore(): Store = familyUid?.let { stores.forUser(it) } ?: stores.default
 
     routing {
         staticResources("/static", "static")
 
-        get("/api/state") { call.respond(buildState(store, agent.provider)) }
+        // Public: the app asks this first to know whether to show the sign-in screen.
+        get("/api/auth/config") { call.respond(obj("loginRequired" to (verifier != null))) }
+
+        get("/api/me") {
+            val u = call.attributes.getOrNull(AuthUserKey)
+            call.respond(obj("uid" to u?.uid, "email" to u?.email, "name" to u?.name))
+        }
+
+        get("/api/state") { call.respond(buildState(storeOf(call), agent.provider)) }
 
         post("/api/talk") {
+            val store = storeOf(call)
+            val owner = call.attributes.getOrNull(AuthUserKey)?.uid.orEmpty()
             val b = call.jsonBody()
             val text = b.str("text").trim().take(500)
             if (text.isEmpty()) return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "text is required"))
             val lang = Lang.fromCode(b.str("lang")) ?: store.read().elder.language
-            val conv = getConversation(b.str("conversationId").ifBlank { null })
-            val reply = shortcutAnswer(conv, text, lang, store) ?: agent.turn?.invoke(conv, text, lang) ?: run {
+            val conv = getConversation(b.str("conversationId").ifBlank { null }, owner)
+            val reply = shortcutAnswer(conv, text, lang, store) ?: agent.turn?.invoke(store, conv, text, lang) ?: run {
                 conv.turn += 1
                 offlineTurn(text, lang, ToolCtx(store, conv.id, conv.turn))
             }
@@ -104,45 +154,49 @@ fun Application.saathiModule(store: Store, agent: Agent) {
         }
 
         post("/api/actions/{id}/confirm") {
-            val out = confirmPending(store, call.parameters["id"].orEmpty(), ConfirmBy.Button)
+            val out = confirmPending(storeOf(call), call.parameters["id"].orEmpty(), ConfirmBy.Button)
             call.respond(if (out.isError) HttpStatusCode.Conflict else HttpStatusCode.OK, out)
         }
         post("/api/actions/{id}/cancel") {
-            val out = cancelPending(store, call.parameters["id"].orEmpty())
+            val out = cancelPending(storeOf(call), call.parameters["id"].orEmpty())
             call.respond(if (out.isError) HttpStatusCode.Conflict else HttpStatusCode.OK, out)
         }
 
         post("/api/medicines/{id}/taken") {
-            val out = markDose(store, call.parameters["id"].orEmpty(), call.jsonBody().str("time"), "taken")
+            val out = markDose(storeOf(call), call.parameters["id"].orEmpty(), call.jsonBody().str("time"), "taken")
             call.respond(if (out.isError) HttpStatusCode.BadRequest else HttpStatusCode.OK, out)
         }
         post("/api/medicines/{id}/later") {
-            val out = markDose(store, call.parameters["id"].orEmpty(), call.jsonBody().str("time"), "snoozed")
+            val out = markDose(storeOf(call), call.parameters["id"].orEmpty(), call.jsonBody().str("time"), "snoozed")
             call.respond(if (out.isError) HttpStatusCode.BadRequest else HttpStatusCode.OK, out)
         }
 
         // The SOS button never waits for the AI.
         post("/api/sos") {
+            val store = storeOf(call)
             val reason = call.jsonBody().str("reason").ifBlank { "SOS button held" }.take(120)
             val alert = raiseSos(store, reason)
             call.respond(SosResponse(alert, store.read().contacts.sortedBy { it.notifyOrder }))
         }
 
         post("/api/alerts/{id}/resolve") {
-            val ok = resolveAlert(store, call.parameters["id"].orEmpty())
+            val ok = resolveAlert(storeOf(call), call.parameters["id"].orEmpty())
             call.respond(if (ok) HttpStatusCode.OK else HttpStatusCode.NotFound, obj("ok" to ok))
         }
 
         post("/api/reset") {
-            store.reset()
+            if (!allowReset) {
+                return@post call.respond(HttpStatusCode.Forbidden, obj("error" to "reset is switched off for this data store (set SAATHI_ALLOW_RESET=true)"))
+            }
+            storeOf(call).reset()
             call.respond(obj("ok" to true))
         }
 
-        // Family dashboard (server-rendered; refreshes itself every few seconds).
+        // Family dashboard (server-rendered; refreshes itself every few seconds). No login yet: see familyUid.
         get("/") { call.respondRedirect("/family") }
-        get("/family") { call.respondHtml { familyPage(buildState(store, agent.provider)) } }
+        get("/family") { call.respondHtml { familyPage(buildState(familyStore(), agent.provider)) } }
         post("/family/alerts/{id}/resolve") {
-            resolveAlert(store, call.parameters["id"].orEmpty())
+            resolveAlert(familyStore(), call.parameters["id"].orEmpty())
             call.respondRedirect("/family")
         }
     }

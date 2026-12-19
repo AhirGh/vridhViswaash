@@ -2,16 +2,28 @@ package app.saathi.server
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 /* A small, SDK-independent model of a Claude conversation, so the loop can be tested with a fake. */
 
+@Serializable
 sealed class ClaudeBlock {
+    @Serializable
+    @SerialName("text")
     data class Text(val text: String) : ClaudeBlock()
+
+    @Serializable
+    @SerialName("tool_use")
     data class ToolUse(val id: String, val name: String, val input: JsonObject) : ClaudeBlock()
+
+    @Serializable
+    @SerialName("tool_result")
     data class ToolResult(val toolUseId: String, val content: String, val isError: Boolean) : ClaudeBlock()
 }
 
+@Serializable
 data class ClaudeMsg(val role: String, val blocks: List<ClaudeBlock>)
 
 data class ClaudeResponse(val stopReason: String, val blocks: List<ClaudeBlock>)

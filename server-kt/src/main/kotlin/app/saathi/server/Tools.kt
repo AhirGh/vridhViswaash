@@ -96,6 +96,21 @@ val TOOL_DEFS: List<ToolDef> = listOf(
         ),
     ),
     ToolDef(
+        "open_prescription_scan",
+        "Open the camera screen so she (or her family) can photograph a doctor's prescription. The app reads it and shows the medicines on a yes/no card before anything is added. Use when she says she has a new prescription or wants her medicines read from paper.",
+        schema(),
+    ),
+    ToolDef(
+        "snooze_medicine",
+        "She says 'later' for a scheduled dose: record it so the family can see, and remind her again soon.",
+        schema("medicine_id" to str("medicine_id from get_today"), "time" to str("The dose time 'HH:MM' from get_today")),
+    ),
+    ToolDef(
+        "cancel_appointment",
+        "Cancel one of her booked appointments. Only when she clearly asks to cancel it; say which appointment you are cancelling first.",
+        schema("appointment_id" to str("appointment_id from get_today upcoming_appointments")),
+    ),
+    ToolDef(
         "message_family",
         "Send a short message from the elder to her family's Saathi app, e.g. 'I am fine, don't worry'.",
         schema("text" to str("The message, in her words, translated to English")),
@@ -212,6 +227,22 @@ fun confirmPending(store: Store, id: String, by: ConfirmBy): ToolOutcome {
                     listOf(ClientAction.Done("Booked: ${doc.name}, ${formatSlot(appt.time)}")),
                 )
             }
+            is AddMedicinesAction -> {
+                val added = mutableListOf<String>()
+                val skipped = mutableListOf<String>()
+                for (m in p.payload.medicines) {
+                    val dup = db.medicines.any { it.name.equals(m.name, ignoreCase = true) && it.dose.equals(m.dose, ignoreCase = true) }
+                    if (dup) { skipped += m.name; continue }
+                    db.medicines.add(Medicine(newId("m"), m.name, "", m.dose, m.times, m.instructions, m.durationDays ?: 30, ""))
+                    added += m.name
+                }
+                p.status = "confirmed"
+                addFeed(db, now, "medicine", "${added.size} medicine(s) added from a prescription", added.joinToString(", ").ifBlank { "nothing new" }, "info")
+                ToolOutcome(
+                    obj("added" to added, "already_had" to skipped),
+                    listOf(ClientAction.Done(if (added.isEmpty()) "Nothing new to add" else "Added: ${added.joinToString(", ")}")),
+                )
+            }
             is OrderMedicinesAction -> {
                 val order = Order(newId("o"), p.payload.items, p.payload.total, db.pharmacy, "placed", "tomorrow by 7 pm", now.toString())
                 db.orders.add(0, order)
@@ -269,7 +300,7 @@ fun runTool(name: String, input: JsonObject, ctx: ToolCtx): ToolOutcome {
                     },
                     "running_low" to meds.filter { it.stockDays <= 5 }.map { "${it.name} (${it.stockDays} days left)" },
                     "upcoming_appointments" to upcomingAppointments(db, now).map {
-                        obj("doctor" to it.doctorName, "specialty" to it.specialty, "clinic" to it.clinic, "when" to formatSlot(it.time))
+                        obj("appointment_id" to it.id, "doctor" to it.doctorName, "specialty" to it.specialty, "clinic" to it.clinic, "when" to formatSlot(it.time))
                     },
                     "waiting_for_her_yes" to db.pendingActions.filter { it.status == "awaiting" }
                         .map { obj("pending_action_id" to it.id, "summary" to it.summary) },
@@ -365,6 +396,24 @@ fun runTool(name: String, input: JsonObject, ctx: ToolCtx): ToolOutcome {
         "confirm_pending_action" -> confirmPending(store, input.str("pending_action_id"), ConfirmBy.Voice(ctx.conversationId, ctx.turn))
         "cancel_pending_action" -> cancelPending(store, input.str("pending_action_id"))
         "mark_medicine_taken" -> markDose(store, input.str("medicine_id"), input.str("time"), "taken")
+        "snooze_medicine" -> markDose(store, input.str("medicine_id"), input.str("time"), "snoozed")
+
+        "open_prescription_scan" -> ToolOutcome(
+            obj("opened" to true, "say" to "Tell her the camera is opening: lay the paper flat in good light and take one clear photo."),
+            listOf(ClientAction.OpenScan),
+        )
+
+        "cancel_appointment" -> store.update { db ->
+            val idx = db.appointments.indexOfFirst { it.id == input.str("appointment_id") && it.status == "booked" }
+            if (idx < 0) return@update err("No booked appointment with id ${input.str("appointment_id")}. Use get_today.")
+            val a = db.appointments[idx]
+            db.appointments[idx] = a.copy(status = "cancelled")
+            db.doctors.firstOrNull { it.id == a.doctorId }?.let { d ->
+                if (a.time !in d.slots && Instant.parse(a.time).isAfter(now)) d.slots = (d.slots + a.time).sorted().toMutableList()
+            }
+            addFeed(db, now, "appointment", "Appointment with ${a.doctorName} cancelled", formatSlot(a.time), "attention")
+            ToolOutcome(obj("cancelled" to true, "doctor" to a.doctorName, "when" to formatSlot(a.time)))
+        }
 
         "call_contact" -> store.update { db ->
             val c = matchContact(db, input.str("name"))

@@ -18,11 +18,25 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 
 class AppTest {
-    private fun withApp(store: Store = newStore(), block: suspend ApplicationTestBuilder.() -> Unit) = runBlocking {
+    private fun withApp(
+        store: Store = newStore(),
+        allowReset: Boolean = true,
+        block: suspend ApplicationTestBuilder.() -> Unit,
+    ) = runBlocking {
         testApplication {
-            application { saathiModule(store, Agent("offline", null)) }
+            application { saathiModule(store, Agent("offline", null), allowReset) }
             block()
         }
+    }
+
+    @Test
+    fun `reset is refused with 403 when resetting is switched off`() {
+        val store = newStore()
+        store.update { it.contacts.clear() }
+        withApp(store, allowReset = false) {
+            assertEquals(HttpStatusCode.Forbidden, post("/api/reset").status)
+        }
+        assertEquals(0, store.read().contacts.size)
     }
 
     private suspend fun ApplicationTestBuilder.post(path: String, body: String = "{}") =

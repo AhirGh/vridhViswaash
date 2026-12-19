@@ -58,12 +58,12 @@ class GeminiAgentTest {
     }
 
     @Test
-    fun `sends model, 12 tools, system prompt with her language and the user text`() {
+    fun `sends model, 15 tools, system prompt with her language and the user text`() {
         val f = Fake(listOf(reply(GPart(text = "নমস্কার"))))
         turn("hello", Lang.BN, f, "gemini-x")
         val (model, req) = f.requests[0]
         assertEquals("gemini-x", model)
-        assertEquals(12, req.tools[0].functionDeclarations.size)
+        assertEquals(15, req.tools[0].functionDeclarations.size)
         assertTrue(req.systemInstruction.parts[0].text!!.contains("Bangla"))
         assertEquals("hello", req.contents[0].parts[0].text)
         // no-argument tools omit their schema; others use Gemini's uppercase type names

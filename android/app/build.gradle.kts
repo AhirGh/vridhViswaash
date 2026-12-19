@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Google sign-in via Firebase needs google-services.json (Firebase console > Project settings > your Android app).
+// Without that file the app still builds and runs; the sign-in screen then says login is not set up.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 android {
     namespace = "app.saathi.elder"
     compileSdk = 35
@@ -42,6 +46,14 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation("androidx.exifinterface:exifinterface:1.3.7") // photo rotation for prescription scans
+    // Google sign-in through Firebase
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(libs.junit)
 }

@@ -16,10 +16,11 @@ private const val MAX_MESSAGES = 120
 
 private val conversations = LinkedHashMap<String, Conversation>()
 
+/** [owner] is the signed-in user id (or "" with login off), so one user can never reach another's chat by guessing its id. */
 @Synchronized
-fun getConversation(id: String?): Conversation {
+fun getConversation(id: String?, owner: String = ""): Conversation {
     if (id != null) {
-        conversations[id]?.let {
+        conversations["$owner|$id"]?.let {
             if (it.claude.size > MAX_MESSAGES) it.claude.clear()
             if (it.contents.size > MAX_MESSAGES) it.contents.clear()
             return it
@@ -27,7 +28,7 @@ fun getConversation(id: String?): Conversation {
     }
     val conv = newConversation()
     if (id != null) conv.id = id
-    conversations[conv.id] = conv
+    conversations["$owner|${conv.id}"] = conv
     if (conversations.size > MAX_CONVERSATIONS) conversations.remove(conversations.keys.first())
     return conv
 }

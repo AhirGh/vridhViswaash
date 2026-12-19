@@ -2,3 +2,7 @@ build/
 .gradle/
 .env
 data/*.json
+*firebase-adminsdk*.json
+firebase-service-account*.json
+data/users/
+.kotlin/

@@ -16,6 +16,7 @@ fun seedDb(now: Instant): Db {
     return Db(
         elder = Elder("elder_kamala", "Kamala Roy", 72, Lang.BN, "Salt Lake", "Kolkata"),
         pharmacy = "Salt Lake Medicals (demo)",
+        settings = UserSettings(language = Lang.BN, updatedAt = now.toString()),
         contacts = mutableListOf(
             Contact("c_arjun", "Arjun", "son", "+910000000001", "family", 1),
             Contact("c_das", "Mrs. Das", "neighbour", "+910000000002", "neighbour", 2),

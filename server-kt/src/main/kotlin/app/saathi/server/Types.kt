@@ -31,6 +31,53 @@ enum class Lang(val code: String, val locale: String) {
 data class Elder(val id: String, var name: String, val age: Int, val language: Lang, val area: String, val city: String)
 
 @Serializable
+data class UserSettings(
+    val language: Lang = Lang.BN,
+    val voiceMode: String = "auto",
+    val speakSlower: Boolean = false,
+    val confirmReadBack: Boolean = true,
+    val addressStyle: String = "respectful",
+    val escalationMinutes: Int = 2,
+    val shareMedicinesWithFamily: Boolean = true,
+    val shareAppointmentsWithFamily: Boolean = true,
+    val shareCheckinMoodWithFamily: Boolean = true,
+    val shareLocationOnSos: Boolean = true,
+    val consentAccepted: Boolean = false,
+    val consentAt: String? = null,
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class ChatMessage(
+    val id: String,
+    val role: String,
+    val text: String,
+    val lang: Lang = Lang.BN,
+    val mode: String = "offline",
+    val at: String,
+)
+
+@Serializable
+data class ConversationSummary(
+    val id: String,
+    val turn: Int,
+    val updatedAt: String,
+    val messageCount: Int,
+    val lastText: String = "",
+)
+
+@Serializable
+data class PersistedConversation(
+    val id: String,
+    val turn: Int = 0,
+    val createdAt: String = "",
+    val updatedAt: String = "",
+    val messages: List<ChatMessage> = emptyList(),
+    val geminiContents: List<GContent> = emptyList(),
+    val claudeMessages: List<ClaudeMsg> = emptyList(),
+)
+
+@Serializable
 data class Contact(
     val id: String,
     val name: String,
@@ -122,6 +169,31 @@ data class BookPayload(
 @Serializable
 data class OrderPayload(val items: List<OrderItem>, val total: Int)
 
+/** One medicine read from a photo of a prescription. [times] are local "HH:MM". [confidence] is high, medium or low. */
+@Serializable
+data class ScannedMedicine(
+    val name: String,
+    val dose: String = "",
+    val times: List<String> = emptyList(),
+    val instructions: String = "",
+    val durationDays: Int? = null,
+    val confidence: String = "medium",
+)
+
+/** What the scan read, kept as a record of the paper. */
+@Serializable
+data class PrescriptionRecord(
+    val id: String,
+    val at: String,
+    val doctor: String = "",
+    val issuedOn: String = "",
+    val medicines: List<ScannedMedicine> = emptyList(),
+    val notes: String = "",
+)
+
+@Serializable
+data class AddMedicinesPayload(val prescriptionId: String, val medicines: List<ScannedMedicine>)
+
 /** A booking or order that is prepared and waits for her yes. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -154,6 +226,18 @@ data class OrderMedicinesAction(
     override val id: String,
     override val summary: String,
     val payload: OrderPayload,
+    override val conversationId: String,
+    override val createdTurn: Int,
+    override var status: String,
+    override val createdAt: String,
+) : PendingAction()
+
+@Serializable
+@SerialName("add_medicines")
+data class AddMedicinesAction(
+    override val id: String,
+    override val summary: String,
+    val payload: AddMedicinesPayload,
     override val conversationId: String,
     override val createdTurn: Int,
     override var status: String,
@@ -210,6 +294,10 @@ class Db(
     var checkins: MutableList<Checkin>,
     val feed: MutableList<FeedEvent>,
     val alerts: MutableList<Alert>,
+    var settings: UserSettings = UserSettings(),
+    /** What was said in live voice calls, newest first (kept so the family and Saathi can look back). */
+    val voiceLog: MutableList<ChatMessage> = mutableListOf(),
+    val prescriptions: MutableList<PrescriptionRecord> = mutableListOf(),
 )
 
 /** What the phone does after a turn. Serialized with "type": call, confirm, sos or done. */
@@ -230,6 +318,11 @@ sealed class ClientAction {
     @Serializable
     @SerialName("done")
     data class Done(val text: String) : ClientAction()
+
+    /** Open the prescription camera screen on the phone. */
+    @Serializable
+    @SerialName("scan")
+    data object OpenScan : ClientAction()
 }
 
 @Serializable

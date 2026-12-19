@@ -27,7 +27,7 @@ class ToolsTest {
 
     @Test
     fun `every tool is declared with a closed schema`() {
-        assertEquals(12, TOOL_DEFS.size)
+        assertEquals(15, TOOL_DEFS.size)
         for (t in TOOL_DEFS) assertEquals(JsonPrimitive(false), t.schema["additionalProperties"])
     }
 

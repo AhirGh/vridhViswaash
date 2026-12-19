@@ -92,6 +92,7 @@ fun resolvePending(pending: PendingAction, answer: Answer, lang: Lang, ctx: Tool
         is BookAppointmentAction ->
             AgentReply(say(BOOKED, mapOf("doctor" to pending.payload.doctorName, "when" to formatSlot(pending.payload.slot, lang))), out.actions, "offline")
         is OrderMedicinesAction -> AgentReply(say(ORDERED), out.actions, "offline")
+        is AddMedicinesAction -> AgentReply("Done. I added the medicines to your list.", out.actions, "offline")
     }
 }
 
@@ -140,8 +141,8 @@ fun offlineTurn(rawText: String, lang: Lang, ctx: ToolCtx): AgentReply {
     if (has(text, ORDER)) {
         val found = (runTool("search_medicines", obj("query" to text), ctx).result["products"] as? kotlinx.serialization.json.JsonArray) ?: kotlinx.serialization.json.JsonArray(emptyList())
         var productIds = found.take(1).map { (it as kotlinx.serialization.json.JsonObject).str("product_id") }
-        if (productIds.isEmpty()) productIds = db.medicines.filter { it.stockDays <= 5 }.map { it.productId }
-        if (productIds.isEmpty()) productIds = listOf(db.medicines.first().productId)
+        if (productIds.isEmpty()) productIds = db.medicines.filter { it.stockDays <= 5 && it.productId.isNotBlank() }.map { it.productId }
+        if (productIds.isEmpty()) productIds = db.medicines.filter { it.productId.isNotBlank() }.take(1).map { it.productId }
         val out = runTool("propose_medicine_order", obj("items" to productIds.map { obj("product_id" to it, "quantity" to 2) }), ctx)
         if (out.isError) return reply(say(FAILED, mapOf("why" to why(out))))
         val a = out.actions.firstOrNull()

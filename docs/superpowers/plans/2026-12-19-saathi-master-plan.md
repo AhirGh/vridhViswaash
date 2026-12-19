@@ -107,7 +107,7 @@ The microphone, the phone's voice output and the medicine alarms have not been c
 | **3: "Polish and scale"** | hours 30 to 40 | Ready to show publicly: consent and privacy, a real database, fall detection, companionship, weekly reports, a coordinator process, demo numbers. Suggested: H2, H6, H8, H11, H12, H13, H16, H20. |
 | **Later** | no date | Hands-free "Hey Saathi", real pharmacy partner, SMS and WhatsApp, teleconsult, coordinator console, pricing screens, wearables (H7), money help (H14), home services (H15). |
 
-### Phase 1 task board (22 tasks)
+### Phase 1 task board (26 tasks)
 | Task | What | Status | Needs |
 |---|---|---|---|
 | P1-1 | Android project builds | DONE | none |
@@ -122,6 +122,10 @@ The microphone, the phone's voice output and the medicine alarms have not been c
 | P1-10 | Instant yes/no, no AI call | DONE (0.05 s; books within 1 s on the phone) | none |
 | P1-22 | Speed: fewer Gemini calls | NOT started (planned, measured) | none |
 | P1-19 | Real test phone numbers for SOS | NOT started | owner's numbers |
+| P1-26 | **Prescription scan (photo to medicines)**: separate module | BUILT; compiled (see P1-26 notes); **no tests run, not tried with a real photo** | Gemini key (set); phone camera; a real prescription |
+| P1-25 | **Live voice (Gemini Live, real-time talk)**: separate module | BUILT; server and app compile; **no tests run, not tried on a phone or against real Gemini Live** | Gemini key (set); phone with mic; headphones for the first test |
+| P1-24 | Google sign-in (Firebase) and one data set per user | BUILT and compiled; **no tests run, not tried on a phone or real Firebase** | Google provider on, Android app registered with SHA-1, `google-services.json`, `SAATHI_REQUIRE_LOGIN=true` |
+| P1-23 | Firestore database (Mumbai) behind the store | BUILT; **not yet run against a real Firestore**; 93 tests passed before the Netty fix, full suite NOT re-run after it | Firebase project, Firestore created, service-account key at `server-kt/firebase-service-account.json`, `FIREBASE_PROJECT_ID` in `.env` |
 | P1-12 | ElevenLabs voice on the server, cache, credit guard | NOT started | ElevenLabs key set; **voice ids missing** |
 | P1-16 | Phone plays that voice, falls back to phone voice | NOT started | after P1-12 |
 | P1-11 | Pre-recorded lines that work offline | NOT started | ElevenLabs |
@@ -410,7 +414,10 @@ The phone only listens, shows screens and speaks. The server is the brain and th
 | `Prompt.kt` | the written rulebook given to the AI |
 | `OfflineAgent.kt` | keyword assistant when Gemini fails or has no key |
 | `Shortcut.kt`, `Answer.kt` | instant yes/no with no AI call |
-| `Store.kt`, `Seed.kt`, `Types.kt` | the data (saved in a JSON file) and the demo data |
+| `Store.kt`, `Seed.kt`, `Types.kt` | the live copy of the data in memory (every change is handed to a storage) and the demo data |
+| `Storage.kt` | the storage seam (`DbStorage`) and the local JSON file storage (`data/db.json`) |
+| `FirestoreStorage.kt`, `FirestoreCodec.kt` | Firestore storage: one document `elders/{elderId}`, background writes, retry; turns the data into Firestore-safe maps |
+| `StoreFactory.kt` | picks the storage from `.env` (`SAATHI_STORE` auto, json or firestore) and connects to Firebase |
 | `Dashboard.kt` | draws the family page |
 | `ClaudeAgent.kt`, `ClaudeSdk.kt`, `Ai.kt` | optional Claude path and the provider switch |
 
@@ -525,6 +532,41 @@ In `TalkScreen.send()` start a job that waits 1500 ms and then plays the `one_mo
 
 #### P1-19 Real test phone numbers (0.5 h)
 `seedDb(now: Instant, env: Map<String, String> = emptyMap())` overrides the contact numbers from `SAATHI_FAMILY_PHONE`, `SAATHI_NEIGHBOUR_PHONE`, `SAATHI_RESPONDER_PHONE`; `Main.kt` passes the env; test that the override applies and that without it the fake numbers stay. Document that `data/db.json` must be deleted to re-seed. Reason: SOS dials the first contact, and the demo numbers are fake.
+
+#### P1-25 Live voice: real-time talk with Gemini Live (built; owner tests it)
+This is the "Tier 3" voice of section 2A, pulled forward by the owner. One module, kept apart from the rest so a failure here never spreads.
+- **Design call:** the phone does NOT talk to Google. It streams microphone audio to our server (`/api/live`, a WebSocket) and the server relays to Gemini Live. Reasons: the Gemini key stays on the server (Google says a direct phone connection needs short-lived tokens), the existing 12 tools, the yes-in-a-later-turn safety gate and the per-user data are reused, and login protects it like every other call.
+- **Model:** `gemini-3.8-live` (Google's recommendation for low-latency voice agents; it is on the owner's key). Change with `GEMINI_LIVE_MODEL` if it is retired (the key also lists `gemini-4-live`, `gemini-3.1-flash-live-preview`, `gemini-2.5-flash-native-audio-latest`). Voice `Kore` (`GEMINI_LIVE_VOICE`). Speech in and out and the transcripts all come from Gemini Live, so no ElevenLabs is needed for this path.
+- **Server files (`server-kt/.../live/`):** `LiveProtocol.kt` (Gemini message shapes, pure), `LiveSession.kt` (the brain of one call: audio and tool calls in and out, no sockets), `LiveRoute.kt` (the sockets, idle timeout, error handling). Started from `Main.kt` inside a try/catch. Off with `SAATHI_LIVE=off` or when no Gemini key is set. Tests: `LiveTest.kt` (message building and parsing, the tool gate in a live call, unknown tool, idle time).
+- **Phone files (`app/.../live/` and `ui/LiveScreen.kt`):** `LiveAudio.kt` (microphone 16 kHz and speaker 24 kHz, echo cancelling where the phone has it), `LiveController.kt` (the WebSocket and the call state), `LiveScreen.kt`. Home has a "Live talk (new)" button; the normal Talk screen is untouched and is offered when live talk fails.
+- **How it controls the app:** Saathi calls the same tools as the typed assistant (doctors, booking, medicines, orders, calling, SOS, check-in, message family). A booking or order still shows the yes/no card and needs her yes in a later turn. Calls and SOS make the phone dial. The server sends "changed" so the app reloads its data.
+- **Limits and cautions:** a Gemini audio session lasts at most 15 minutes (the screen shows "Start again"); a call that stays silent for 90 s ends itself (`SAATHI_LIVE_IDLE_SECONDS`); every minute of a call uses Gemini credit, so End the call when done; on a phone without echo cancelling the microphone is muted while Saathi speaks (so barge-in is weaker there); use headphones for the first test. Bangla quality of this model is **untested** (do the 15-minute Bangla test). The instant yes/no shortcut is not used here (the model hears "yes" itself).
+- **Done when:** on a real phone she can say "I need a doctor for knee pain", Saathi proposes a slot, the card appears, she says "yes", and the booking is made; interrupting Saathi mid-sentence works; End call stops the audio.
+
+#### P1-26 Prescription scan and live-voice upgrades (built; owner tests it)
+Owner's test of live talk: "very useful". Feedback turned into these changes.
+- **Live upgrades:** (1) What is said is **saved** (`voiceLog` in the Db, last 300 lines, newest first; `GET /api/voicelog`). (2) **Noise filter** on the phone (`NoiseGate`): learns the room's noise, sends only clear speech (plus 120 ms before and 0.6 s after), and after 1 s of quiet tells Gemini the turn ended (`audioStreamEnd`). It judges loudness only, so it cannot tell WHO is speaking: a loud second voice next to the phone still gets through. Toggle on the Live screen. (3) Gemini is told to **ignore quiet background voices** (`startOfSpeechSensitivity LOW`, `endOfSpeechSensitivity LOW`) and the rulebook says to answer only what is meant for it. (4) **Token saving:** quiet time is no longer sent; idle calls end after 60 s (was 90); buttons and the typed yes/no shortcut still bypass the AI. (5) Three more voice tools (now 15): `open_prescription_scan` (opens the camera screen), `snooze_medicine`, `cancel_appointment`.
+- **Scan flow:** Home "Scan a prescription" (or say it in live talk) -> take or pick a photo (resized to 1600 px, jpeg) -> `POST /api/prescription/scan` -> Gemini reads it as structured JSON (`SCAN_PROMPT`, `SCAN_SCHEMA`; times converted from "1-0-1" and similar to HH:MM) -> the server cleans it (`parseScan`: real times only, names required, 12 medicines at most) -> a record is kept (`prescriptions` in the Db) and a yes/no card "Add N medicines" is made (`AddMedicinesAction`) -> on yes the medicines are added (duplicates by name and dose are skipped) and the app's alarms are re-planned. Nothing is added without a yes; low-confidence readings are flagged "please check".
+- **Why Gemini vision (not a separate OCR tool):** reads handwriting and Bangla/Hindi/English in one step and returns structure; on-device OCR (ML Kit) reads only printed text and would still need a second step to find medicines and times. Cost: one image request per scan. Model: `GEMINI_OCR_MODEL`, else `GEMINI_MODEL`.
+- **Files:** server `ocr/PrescriptionScan.kt`, `ocr/OcrRoute.kt`; phone `ocr/ImageUtil.kt`, `ui/ScanScreen.kt`, FileProvider in the manifest. Tests: `ocr/ScanTest.kt`, `live/LiveExtraTest.kt`, app `NoiseGateTest.kt` (written, not run).
+- **Limits:** a misread name or time is possible: she or family must compare the card with the paper; medicines added this way have no pharmacy product (they cannot be re-ordered by voice yet); the scan screen is English; a photo is sent to Google for reading.
+
+#### P1-24 Google sign-in and per-user data (built; owner tests it)
+The owner chose Firebase for login and database. The Google account's **Firebase user id (`uid`)** is the key of all that person's data. Not the email address, which can change.
+- **Server:** `SAATHI_REQUIRE_LOGIN=true` makes every `/api/*` call need `Authorization: Bearer <Firebase ID token>`; `Auth.kt` checks it with `firebase-admin` (`verifyIdToken`). Public: `GET /api/auth/config` (`{"loginRequired": true|false}`). `GET /api/me` returns the uid and email. Each uid gets its own `Store`: Firestore document `elders/{uid}` (or `data/users/{uid}.json` when `SAATHI_STORE=json`). A brand-new user starts with the demo data (Kamala, fake contacts). Conversations are keyed by owner so one user cannot reach another's chat. Default is login OFF (nothing changes for the old demo).
+- **App:** `auth/Auth.kt` (Credential Manager + Firebase Auth), `ui/LoginScreen.kt`. The app sends the token on every call; a 401 shows the sign-in screen; Settings shows the account and a Sign out button. `android/app/google-services.json` is applied only if the file exists, so the app still builds without it (and says login is not set up).
+- **Family web page `/family`:** still has NO login. With login on it shows the shared demo elder, or the user named in `SAATHI_FAMILY_UID` (find the uid with `GET /api/me`). A web login for the family is a later task.
+- **Limits:** one document per user, not collections (fast to build; split before the data nears 1 MiB); no family-member sharing yet (several Google accounts on one elder); the sign-in screen is English only; elders without a Gmail need the family member to sign in once on her phone.
+- **Owner steps:** Firebase console: Authentication > Sign-in method > turn on Google. Project settings > Add Android app, package `app.saathi.elder`, with the debug SHA-1 (`keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android -keypass android`). Download `google-services.json` into `android/app/`. In `server-kt/.env` set `SAATHI_REQUIRE_LOGIN=true`.
+- **Done when:** the phone shows the sign-in screen, Google sign-in works, and two different Google accounts see separate data. Compiled by Claude; **no test was run** and nothing was tried on a phone or against real Firebase (the owner tests).
+
+#### P1-23 Firestore database (built; owner checks it live)
+Pulled forward from Phase 3 by the owner. The `Store` keeps the live copy in memory and hands every change to a `DbStorage`: `JsonFileStorage` (`data/db.json`, the default) or `FirestoreStorage` (one document `elders/{SAATHI_ELDER_ID}` holding `{schema, updatedAt, data}`; `data` has the same shape as the JSON file). Choice by `SAATHI_STORE`: empty/auto = Firestore only if the key file exists, `json` = always the local file, `firestore` = Firestore or stop with a clear message.
+- **Safety rules built in:** a document that cannot be read stops the server (it never seeds over data it could not read); a document from a newer schema is refused; writes run on a background thread (a request and SOS never wait for the network), only the newest state is written, a failed write is kept and retried every 5 s; `/api/reset` is **off** when the data is in Firestore unless `SAATHI_ALLOW_RESET=true`; the server flushes pending writes on shutdown.
+- **Limits:** one document is at most 1 MiB (the server logs a warning at 800 KB; `feed`, `doseLogs` and `checkins` grow, so trim old entries or split into collections before real use); ONE server instance only (a second one would overwrite the first); no login yet, so the API is open to anyone who can reach it.
+- **Netty clash fixed:** `firebase-admin` pulled Netty 4.2 next to Ktor's 4.1, which made the real web server close every connection ("empty reply"). `build.gradle.kts` now pins all Netty to 4.1.116 and `NettyEngineTest` starts the real server so a clash fails the build. Dependency listing shows only 4.1.116; the full test suite and the real-server smoke test were **not re-run after the pin** (the owner is testing).
+- **Owner steps:** create the Firebase project, create Firestore in Mumbai (`asia-south1`), generate a service-account key and save it as `server-kt/firebase-service-account.json` (git-ignored), set `FIREBASE_PROJECT_ID` in `.env`. Never paste the key in chat or commit it; if it leaks, delete it in the console and make a new one.
+- **Done when:** server log says `store: firestore project=... doc=elders/elder_kamala`; a change made on the phone appears in the Firestore console; restarting the server keeps the data.
 
 #### P1-20 On-device verification (2 h)
 Run on the real phone and write results into section 11. Add `SAATHI_TEST_DOSE_IN_MINUTES` (seed adds a medicine "Test tablet" due in N minutes) to make the alarm testable.

@@ -8,3 +8,7 @@ server/data/*.json
 build/
 local.properties
 **/tts-cache/
+*firebase-adminsdk*.json
+firebase-service-account*.json
+google-services.json
+.idea/

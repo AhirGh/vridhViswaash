@@ -1,41 +1,35 @@
 package app.saathi.server
 
-import java.nio.file.Files
-import java.nio.file.Path
 import java.time.Instant
 import java.util.UUID
-import kotlinx.serialization.encodeToString
 
 fun newId(prefix: String): String = "${prefix}_${UUID.randomUUID().toString().take(8)}"
 
-/** The data store: in memory, saved to a JSON file when a path is given. Thread safe. */
-class Store(private val file: Path? = null, val now: () -> Instant = { Instant.now() }) {
+/**
+ * The data store: the live copy is in memory, and every change is handed to the storage
+ * (a JSON file or Firestore). Thread safe. With no storage it lives in memory only (tests).
+ */
+class Store(private val storage: DbStorage? = null, val now: () -> Instant = { Instant.now() }) {
     private var db: Db
 
     init {
-        db = if (file != null && Files.exists(file)) {
-            SaathiJson.decodeFromString<Db>(Files.readString(file))
-        } else {
-            seedDb(now()).also { save(it) }
-        }
-    }
-
-    private fun save(d: Db) {
-        val f = file ?: return
-        f.parent?.let { Files.createDirectories(it) }
-        Files.writeString(f, SaathiJson.encodeToString(d))
+        // If load() throws, the store does not start. We never seed over data we could not read.
+        db = storage?.load() ?: seedDb(now()).also { storage?.save(it) }
     }
 
     @Synchronized fun read(): Db = db
 
     @Synchronized fun <T> update(fn: (Db) -> T): T {
         val result = fn(db)
-        save(db)
+        storage?.save(db)
         return result
     }
 
     @Synchronized fun reset() {
         db = seedDb(now())
-        save(db)
+        storage?.save(db)
     }
+
+    /** Waits for pending writes (used on shutdown). True when everything is saved. */
+    fun flush(): Boolean = storage?.flush() ?: true
 }

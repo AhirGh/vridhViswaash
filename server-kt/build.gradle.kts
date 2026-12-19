@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     kotlin("jvm") version "2.0.21"
     kotlin("plugin.serialization") version "2.0.21"
@@ -43,6 +45,25 @@ dependencies {
 application { mainClass.set("app.saathi.server.MainKt") }
 
 tasks.test { useJUnitPlatform() }
+
+// The few tests that must pass before a push: safety (yes before booking, SOS), login, language, storage,
+// family alerts, scan and live talk. About 3 to 4 minutes, with a hard time limit. Run: gradlew essentialTests
+// The full suite is still `gradlew test`.
+tasks.register<Test>("essentialTests") {
+    group = "verification"
+    description = "Only the tests that protect safety, login, language, storage, alerts, scan and live talk."
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform()
+    timeout.set(Duration.ofMinutes(8))
+    filter {
+        isFailOnNoMatchingTests = false // runs whichever of these classes exist in this checkout
+        listOf(
+            "ToolsTest", "ShortcutTest", "AppTest", "AuthTest", "LanguageTest", "StoreTest", "FirestoreCodecTest",
+            "StoreFactoryTest", "DoseWatcherTest", "PillCountTest", "NotifierTest", "LinkStoreTest", "ScanFlowTest", "LiveSessionTest",
+        ).forEach { includeTestsMatching("*.$it") }
+    }
+}
 
 // Low memory friendly: the dev laptop often has little free RAM.
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

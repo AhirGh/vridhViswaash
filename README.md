@@ -68,7 +68,7 @@ Needs JDK 21, Android Studio, and a phone with USB debugging on.
 cd server-kt
 .\gradlew.bat run --no-daemon
 ```
-Wait for `server on http://localhost:8787`. Tests: `.\gradlew.bat test --no-daemon` (about 4 minutes). Compile only: `.\gradlew.bat compileKotlin compileTestKotlin --no-daemon`.
+Wait for `server on http://localhost:8787`. Quick check before a push: `.\gradlew.bat essentialTests --no-daemon` (14 test classes, about 1 minute, stops itself after 8 minutes). Everything: `.\gradlew.bat test --no-daemon` (about 4 minutes). Compile only: `.\gradlew.bat compileKotlin compileTestKotlin --no-daemon`.
 
 **4. Run the app.** Open `android/` in Android Studio, pick the phone, press Run. Then link the phone to the server (this link is lost on every Run or cable reconnect, so repeat it):
 ```

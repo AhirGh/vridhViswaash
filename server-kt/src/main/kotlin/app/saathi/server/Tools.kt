@@ -1,11 +1,15 @@
 package app.saathi.server
 
+import app.saathi.server.notify.AlertEvent
+import app.saathi.server.notify.AlertHub
+import app.saathi.server.notify.REFILL_DAYS
 import java.time.Instant
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-data class ToolCtx(val store: Store, val conversationId: String, val turn: Int)
+/** [lang] is the language the elder is using: the text on her yes cards is written in it. */
+data class ToolCtx(val store: Store, val conversationId: String, val turn: Int, val lang: Lang = Lang.EN)
 
 /** How a prepared action is being confirmed: the big Yes button, or the model in a later turn. */
 sealed class ConfirmBy {
@@ -160,7 +164,7 @@ private fun matchContact(db: Db, query: String): Contact? {
 
 fun raiseSos(store: Store, reason: String): Alert {
     val now = store.now()
-    return store.update { db ->
+    val created = store.update { db ->
         val circle = db.contacts.sortedBy { it.notifyOrder }
         val alert = Alert(
             id = newId("a"), kind = "sos", reason = reason, at = now.toString(), status = "open",
@@ -173,11 +177,14 @@ fun raiseSos(store: Store, reason: String): Alert {
         addFeed(db, now, "sos", "SOS: $reason", "${circle.firstOrNull()?.name ?: "Family"} is being called first.", "urgent")
         alert
     }
+    AlertHub.emit(store, AlertEvent.Sos(reason, created.id))
+    return created
 }
 
 fun markDose(store: Store, medicineId: String, time: String, status: String): ToolOutcome {
     val now = store.now()
-    return store.update { db ->
+    var low: AlertEvent? = null
+    val out = store.update { db ->
         val med = db.medicines.firstOrNull { it.id == medicineId } ?: return@update err("No medicine with id $medicineId.")
         if (time !in med.times) return@update err("${med.name} is scheduled at ${med.times.joinToString(", ")}, not $time.")
         val date = istDateKey(now)
@@ -195,13 +202,24 @@ fun markDose(store: Store, medicineId: String, time: String, status: String): To
             "${formatClock(time)} dose",
             if (status == "taken") "info" else "attention",
         )
+        // Pills go down when a dose is taken; when only a few days are left the family hears about it.
+        if (status == "taken" && med.pills != null) {
+            val left = (med.pills - 1).coerceAtLeast(0)
+            val perDay = med.times.size.coerceAtLeast(1)
+            val days = (left + perDay - 1) / perDay
+            db.medicines[db.medicines.indexOfFirst { it.id == med.id }] = med.copy(pills = left, stockDays = days)
+            if (days <= REFILL_DAYS) low = AlertEvent.LowStock(med.name, days, left)
+        }
         ToolOutcome(obj("recorded" to status, "medicine" to med.name, "time" to time))
     }
+    low?.let { AlertHub.emit(store, it) }
+    return out
 }
 
 fun confirmPending(store: Store, id: String, by: ConfirmBy): ToolOutcome {
     val now = store.now()
-    return store.update { db ->
+    var event: AlertEvent? = null
+    val out = store.update { db ->
         val p = db.pendingActions.firstOrNull { it.id == id } ?: return@update err("No prepared action with id $id.")
         if (p.status != "awaiting") return@update err("This action is already ${p.status}.")
         if (by is ConfirmBy.Voice) {
@@ -222,6 +240,7 @@ fun confirmPending(store: Store, id: String, by: ConfirmBy): ToolOutcome {
                 db.appointments.add(appt)
                 p.status = "confirmed"
                 addFeed(db, now, "appointment", "Appointment booked with ${doc.name}", "${formatSlot(appt.time)} at ${doc.clinic}. Fee ₹${doc.fee}.", "info")
+                event = AlertEvent.Booked(doc.name, formatSlot(appt.time))
                 ToolOutcome(
                     obj("booked" to true, "doctor" to doc.name, "when" to formatSlot(appt.time), "clinic" to doc.clinic),
                     listOf(ClientAction.Done("Booked: ${doc.name}, ${formatSlot(appt.time)}")),
@@ -233,7 +252,12 @@ fun confirmPending(store: Store, id: String, by: ConfirmBy): ToolOutcome {
                 for (m in p.payload.medicines) {
                     val dup = db.medicines.any { it.name.equals(m.name, ignoreCase = true) && it.dose.equals(m.dose, ignoreCase = true) }
                     if (dup) { skipped += m.name; continue }
-                    db.medicines.add(Medicine(newId("m"), m.name, "", m.dose, m.times, m.instructions, m.durationDays ?: 30, ""))
+                    db.medicines.add(
+                        Medicine(
+                            newId("m"), m.name, "", m.dose, m.times, m.instructions, m.durationDays ?: 30, "",
+                            pills = m.durationDays?.let { it * m.times.size.coerceAtLeast(1) },
+                        ),
+                    )
                     added += m.name
                 }
                 p.status = "confirmed"
@@ -246,6 +270,7 @@ fun confirmPending(store: Store, id: String, by: ConfirmBy): ToolOutcome {
             is OrderMedicinesAction -> {
                 val order = Order(newId("o"), p.payload.items, p.payload.total, db.pharmacy, "placed", "tomorrow by 7 pm", now.toString())
                 db.orders.add(0, order)
+                event = AlertEvent.Ordered(order.total, order.eta)
                 p.status = "confirmed"
                 addFeed(
                     db, now, "order", "Medicines ordered (₹${order.total})",
@@ -258,6 +283,8 @@ fun confirmPending(store: Store, id: String, by: ConfirmBy): ToolOutcome {
             }
         }
     }
+    event?.let { AlertHub.emit(store, it) }
+    return out
 }
 
 fun cancelPending(store: Store, id: String): ToolOutcome = store.update { db ->
@@ -339,7 +366,7 @@ fun runTool(name: String, input: JsonObject, ctx: ToolCtx): ToolOutcome {
                 db,
                 BookAppointmentAction(
                     id = newId("pa"),
-                    summary = "Book ${doc.name} (${doc.specialty}) on ${formatSlot(slot)} at ${doc.clinic}, ${doc.area}. Fee ₹${doc.fee}.",
+                    summary = bookingSummary(ctx.lang, doc.name, doc.specialty, slot, doc.clinic, doc.area, doc.fee),
                     payload = BookPayload(doc.id, slot, doc.name, doc.specialty, "${doc.clinic}, ${doc.area}", doc.fee),
                     conversationId = ctx.conversationId, createdTurn = ctx.turn, status = "awaiting", createdAt = now.toString(),
                 ),
@@ -385,7 +412,7 @@ fun runTool(name: String, input: JsonObject, ctx: ToolCtx): ToolOutcome {
                     db,
                     OrderMedicinesAction(
                         id = newId("pa"),
-                        summary = "Order ${items.joinToString(", ") { "${it.qty} × ${it.name} (${it.pack})" }} from ${db.pharmacy}. Total ₹$total, cash on delivery, arrives tomorrow by 7 pm.",
+                        summary = orderSummary(ctx.lang, items.joinToString(", ") { "${it.qty} × ${it.name} (${it.pack})" }, db.pharmacy, total),
                         payload = OrderPayload(items, total),
                         conversationId = ctx.conversationId, createdTurn = ctx.turn, status = "awaiting", createdAt = now.toString(),
                     ),

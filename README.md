@@ -24,7 +24,7 @@ Rules the design follows: nothing is booked, ordered or added without her clear 
 
 | Folder | What it is |
 |---|---|
-| `server-kt/` | **The server (use this).** Kotlin 2.0 + Ktor 3. Main code in `src/main/kotlin/app/saathi/server/`: `App.kt` (routes), `Tools.kt` (the 15 things Saathi can do), `GeminiAgent.kt` + `Prompt.kt` (typed assistant), `Auth.kt` (login check, one store per user), `Storage.kt` / `FirestoreStorage.kt` / `StoreFactory.kt` (where data is kept), `Seed.kt` (demo data), `Dashboard.kt` (family web page `/family`). **`live/`** is the live-voice module and **`ocr/`** is the prescription-scan module. |
+| `server-kt/` | **The server (use this).** Kotlin 2.0 + Ktor 3. Main code in `src/main/kotlin/app/saathi/server/`: `App.kt` (routes), `Tools.kt` (the 15 things Saathi can do), `GeminiAgent.kt` + `Prompt.kt` (typed assistant), `Auth.kt` (login check, one store per user), `Storage.kt` / `FirestoreStorage.kt` / `StoreFactory.kt` (where data is kept), `Seed.kt` (demo data), `Dashboard.kt` (family web page `/family`). **`live/`** is the live-voice module, **`ocr/`** is the prescription-scan module and **`notify/`** is the family-alerts module (Telegram, missed doses, refills). |
 | `android/` | **The phone app.** Kotlin + Compose, package `app.saathi.elder`. `ui/` (screens and design pieces), `live/` (mic, speaker, noise filter, call controller), `ocr/` (photo resize), `auth/Auth.kt` (Google sign-in), `data/` (API client and models), `alarms/`, `sos/`, `voice/`. |
 | `docs/` | The master plan. |
 | `server/`, `web/` | The original Node and React version. Not used any more; kept until the owner says delete. |
@@ -40,6 +40,7 @@ Server routes: `GET /api/state`, `POST /api/talk`, `POST /api/actions/{id}/confi
 | **Live talk** (`live/`, Gemini Live relay, noise filter, saved transcripts) | Built. The owner tried it on a phone and found it useful. |
 | **Google login** (Firebase) and **one data set per user** | Built and compiled. Not yet confirmed on a phone. |
 | **Prescription scan** (`ocr/`) | Built and compiled. Not tried with a real photo yet. |
+| **Family alerts** (`notify/`: Telegram, missed-dose watch, pill counts) | Built and compiled. Needs a Telegram bot token to try. Not run against a real bot yet. |
 | **App redesign** (Welcome, sign-in, dashboard, restyled Live, Scan, Settings) | Built and compiled. Not yet seen on a phone. |
 | **Firestore** | Code built. The Firestore API is **not switched on** in the Firebase project yet, so the server uses the local file (`SAATHI_STORE=json`). |
 | Tests | 93 server tests passed once. About 30 more were added after that (login, live, scan, storage) and **have not been run**. Run them first (below). |
@@ -59,6 +60,8 @@ Needs JDK 21, Android Studio, and a phone with USB debugging on.
 | `SAATHI_REQUIRE_LOGIN=true` | Every `/api` call needs a Google token, and each Google account gets its own data. Needs the Firebase key file. |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_PATH` | Firebase project and the key file (default `server-kt/firebase-service-account.json`). |
 | `SAATHI_LIVE=off`, `SAATHI_LIVE_IDLE_SECONDS` | Switch live talk off; silence limit (default 60 s). |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | Family alerts on Telegram (make a bot with @BotFather). No n8n needed. |
+| `SAATHI_MISSED_SECONDS`, `SAATHI_DEMO=true` | How late a dose may be before the family is told (default 900). Demo mode: 30 s waits and a `POST /api/demo/dose` button for presentations. |
 | `SAATHI_ALLOW_RESET`, `SAATHI_FAMILY_UID` | Allow `/api/reset` with Firestore; which user the `/family` page shows. |
 
 **2. Firebase (for Google login).** Each developer needs: Authentication with the Google sign-in method on; an Android app `app.saathi.elder` in the project with **your own debug SHA-1** added (`keytool -list -v -keystore %USERPROFILE%\.android\debug.keystore -alias androiddebugkey -storepass android -keypass android`); `google-services.json` downloaded **after** adding the SHA-1 and saved at `android/app/google-services.json`; a service-account key saved as `server-kt/firebase-service-account.json`. Ask the project owner to add you to the Firebase project and to register your SHA-1. Without `google-services.json` the app still builds and runs, but sign-in is not possible.
@@ -96,7 +99,7 @@ Still to add: the doctor photo at `android/app/src/main/res/drawable-nodpi/welco
 ## Known problems and next work (most useful first)
 
 1. **Run the new tests** (server and app) and fix what fails. About 30 were never run.
-2. **Language is saved only on the phone.** Save it per account on the server, and make the server-written yes-card text follow the language (it is English today). The default is Bangla.
+2. **Language** is now saved with the account and the yes-card text follows it (P1-29, not yet seen on a phone). Still English: Settings, sign-in errors, live-talk connection messages and the Telegram alerts. The default is Bangla until a language is chosen.
 3. **Switch on Firestore** (Firebase console: Build, Firestore Database, create in Mumbai), then set `SAATHI_STORE` empty and confirm a change survives a server restart. One document per user is the quick design; move to collections before it nears 1 MiB.
 4. Doctor photo and font (above). Check the redesign and the Google login on a real phone.
 5. **Family side:** login for the `/family` web page, Telegram alerts (P1-14), SOS test numbers (P1-19), n8n (P1-15).

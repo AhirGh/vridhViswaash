@@ -2,6 +2,7 @@ package app.saathi.server.ocr
 
 import app.saathi.server.AddMedicinesAction
 import app.saathi.server.AddMedicinesPayload
+import app.saathi.server.Lang
 import app.saathi.server.PendingAction
 import app.saathi.server.PrescriptionRecord
 import app.saathi.server.SaathiJson
@@ -100,25 +101,33 @@ fun parseScan(raw: String): ScanResult? {
     return ScanResult(root["doctor"].text(80), root["issuedOn"].text(10), root["notes"].text(300), meds)
 }
 
-/** The sentence on the yes/no card. */
-fun summaryOf(r: ScanResult): String {
+/** The sentence on the yes/no card, in her language. */
+fun summaryOf(r: ScanResult, lang: Lang = Lang.EN): String {
+    val none = when (lang) { Lang.EN -> "no fixed time"; Lang.HI -> "समय तय नहीं"; Lang.BN -> "সময় ঠিক নেই" }
+    val check = when (lang) { Lang.EN -> " (please check this one)"; Lang.HI -> " (कृपया इसे जाँच लें)"; Lang.BN -> " (এটা দেখে নিন)" }
+    val between = if (lang == Lang.EN) " at " else ", "
     val list = r.medicines.joinToString("; ") { m ->
-        val at = if (m.times.isEmpty()) "no fixed time" else m.times.joinToString(" and ") { formatClock(it) }
-        "${m.name}${if (m.dose.isNotBlank()) " ${m.dose}" else ""} at $at${if (m.confidence == "low") " (please check this one)" else ""}"
+        val at = if (m.times.isEmpty()) none else m.times.joinToString(if (lang == Lang.EN) " and " else " / ") { formatClock(it, lang) }
+        "${m.name}${if (m.dose.isNotBlank()) " ${m.dose}" else ""}$between$at${if (m.confidence == "low") check else ""}"
     }
-    return "Add ${r.medicines.size} medicine${if (r.medicines.size == 1) "" else "s"} from the prescription: $list."
+    val n = r.medicines.size
+    return when (lang) {
+        Lang.EN -> "Add $n medicine${if (n == 1) "" else "s"} from the prescription: $list."
+        Lang.HI -> "पर्चे से $n ${if (n == 1) "दवा" else "दवाइयाँ"} जोड़ें: $list।"
+        Lang.BN -> "প্রেসক্রিপশন থেকে ${n}টি ওষুধ যোগ করুন: $list।"
+    }
 }
 
 class ScanOutcome(val record: PrescriptionRecord, val pending: PendingAction)
 
 /** Keeps the scan as a record and prepares the card. A new scan replaces an older card that is still waiting. */
-fun recordScan(store: Store, r: ScanResult, createdAt: String): ScanOutcome = store.update { db ->
+fun recordScan(store: Store, r: ScanResult, createdAt: String, lang: Lang = Lang.EN): ScanOutcome = store.update { db ->
     val rec = PrescriptionRecord(newId("rx"), createdAt, r.doctor, r.issuedOn, r.medicines, r.notes)
     db.prescriptions.add(0, rec)
     while (db.prescriptions.size > 30) db.prescriptions.removeAt(db.prescriptions.size - 1)
     for (old in db.pendingActions) if (old is AddMedicinesAction && old.status == "awaiting") old.status = "cancelled"
     val pending = AddMedicinesAction(
-        id = newId("pa"), summary = summaryOf(r), payload = AddMedicinesPayload(rec.id, r.medicines),
+        id = newId("pa"), summary = summaryOf(r, lang), payload = AddMedicinesPayload(rec.id, r.medicines),
         conversationId = "scan", createdTurn = 0, status = "awaiting", createdAt = createdAt,
     )
     db.pendingActions.add(pending)

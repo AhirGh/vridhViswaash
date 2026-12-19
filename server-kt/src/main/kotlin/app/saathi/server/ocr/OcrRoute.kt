@@ -100,7 +100,7 @@ fun Application.ocrModule(stores: UserStores, env: Map<String, String>, transpor
             if (result == null || result.medicines.isEmpty()) {
                 return@post call.respond(HttpStatusCode.UnprocessableEntity, obj("error" to "I could not find medicines in this picture. Lay the paper flat in good light and try again."))
             }
-            val out = recordScan(store, result, store.now().toString())
+            val out = recordScan(store, result, store.now().toString(), store.read().elder.language)
             println("[saathi][scan] read ${result.medicines.size} medicines")
             call.respond(ScanResponse(out.record, out.pending))
         }

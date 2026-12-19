@@ -38,6 +38,9 @@ class UserStores(private val open: (String) -> Store, val default: Store) {
 
     fun forUser(uid: String): Store = cache.computeIfAbsent(uid) { open(it) }
 
+    /** Every store opened so far, by owner key ("default" is the shared one). Used by the alerts module. */
+    fun all(): Map<String, Store> = cache.toMap() + ("default" to default)
+
     /** Waits for pending writes of every store (used on shutdown). */
     fun flushAll() {
         default.flush()

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_access_label">Saathi phone control</string>
+    <string name="phone_access_description">Lets Saathi pull down the notification bar and quick settings when you ask by voice. It does not read your screen or touch anything else.</string>
+</resources>

@@ -86,7 +86,13 @@ enum class S(val en: String, val hi: String, val bn: String) {
     ADD_N("Add {n} medicines", "{n} दवाइयाँ जोड़ें", "{n}টি ওষুধ যোগ করুন"),
     SCAN_AGAIN("Scan again", "फिर स्कैन करें", "আবার স্ক্যান করুন"),
     SCAN_DONE("Done. The medicines are added and their reminders are set.", "हो गया। दवाइयाँ जुड़ गईं और याद दिलाने का समय लग गया।", "হয়ে গেছে। ওষুধ যোগ হয়েছে আর মনে করানোর সময় ঠিক হয়েছে।"),
-    BACK_HOME("Back to home", "होम पर लौटें", "হোমে ফিরুন");
+    BACK_HOME("Back to home", "होम पर लौटें", "হোমে ফিরুন"),
+    SCAN_ERR_NONE("I could not find medicines in this picture. Lay the paper flat in good light and try again.", "इस फ़ोटो में दवाइयाँ नहीं मिलीं। पर्चे को रोशनी में सीधा रखकर फिर कोशिश कीजिए।", "এই ছবিতে ওষুধ পাওয়া গেল না। কাগজটা আলোয় সোজা রেখে আবার চেষ্টা করুন।"),
+    SCAN_ERR_OFF("Prescription scan is not switched on at the server.", "सर्वर पर पर्चा स्कैन चालू नहीं है।", "সার্ভারে প্রেসক্রিপশন স্ক্যান চালু নেই।"),
+    SCAN_ERR_READ("Could not read the picture right now. Please try again.", "अभी फ़ोटो पढ़ नहीं पाए। कृपया फिर कोशिश कीजिए।", "এখন ছবিটা পড়া গেল না। আবার চেষ্টা করুন।"),
+    SCAN_ERR_OPEN("That picture could not be opened. Please try another.", "यह फ़ोटो खुल नहीं पाई। कोई और चुनिए।", "এই ছবিটা খোলা গেল না। অন্য একটা বাছুন।"),
+    SCAN_ERR_CAMERA("The camera could not be opened. Choose a picture from the gallery instead.", "कैमरा नहीं खुल पाया। गैलरी से फ़ोटो चुनिए।", "ক্যামেরা খোলা গেল না। গ্যালারি থেকে ছবি বাছুন।"),
+    SIGN_FIRST("Please sign in first.", "पहले साइन इन कीजिए।", "আগে সাইন ইন করুন।");
 
     fun text(lang: Lang, vars: Map<String, String> = emptyMap()): String {
         var s = when (lang) { Lang.EN -> en; Lang.HI -> hi; Lang.BN -> bn }

@@ -8,8 +8,19 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Lets the medicine alarm open its big screen over the lock screen -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Voice control of the phone: look up her saved contacts to call them -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Set an alarm or timer in the phone's clock app by voice -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <queries>
+        <!-- Lets "open YouTube" find the apps installed on the phone -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
@@ -41,7 +52,33 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Opens the notification bar when she asks. Off until the family switches it on in Accessibility settings. It reads nothing. -->
+        <service
+            android:name=".access.PhoneAccessService"
+            android:exported="true"
+            android:label="@string/phone_access_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/phone_access_config" />
+        </service>
+
+        <!-- The full-screen medicine alarm: opens over the lock screen, own task so it never disturbs the main app -->
+        <activity
+            android:name=".alarms.RingActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|fontScale|locale|layoutDirection"
+            android:theme="@style/Theme.Saathi" />
         <receiver android:name=".alarms.AlarmReceiver" android:exported="false" />
+        <receiver android:name=".alarms.RingActionReceiver" android:exported="false" />
         <receiver android:name=".alarms.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

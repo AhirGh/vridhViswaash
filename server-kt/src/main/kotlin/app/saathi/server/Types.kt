@@ -124,6 +124,8 @@ data class Medicine(
     val instructions: String,
     val stockDays: Int,
     val productId: String,
+    /** Pills left, when known (a scan with a duration, or told by the family). Goes down when a dose is taken. */
+    val pills: Int? = null,
 )
 
 @Serializable
@@ -323,6 +325,14 @@ sealed class ClientAction {
     @Serializable
     @SerialName("scan")
     data object OpenScan : ClientAction()
+
+    /**
+     * Work the phone itself (see device/DeviceTools.kt). [command] says what; [arg] is its main argument;
+     * [phone] and [text] are extra (a resolved phone number, a message or an alarm label).
+     */
+    @Serializable
+    @SerialName("device")
+    data class Device(val command: String, val arg: String = "", val phone: String = "", val text: String = "") : ClientAction()
 }
 
 @Serializable

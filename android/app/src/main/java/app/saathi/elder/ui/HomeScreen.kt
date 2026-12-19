@@ -105,6 +105,9 @@ fun HomeScreen(vm: AppViewModel) {
             ) { Text(initials, color = SaathiColors.Green, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         }
 
+        // All three languages, one tap, saved with her account.
+        LanguageChoice(lang, Arrangement.Start) { vm.chooseLang(it) }
+
         // The voice ring: the way in to everything.
         Row(
             Modifier.fillMaxWidth().clip(SaathiShapes.Card).clickable { vm.screen = AppViewModel.Screen.LIVE }.padding(vertical = 6.dp),

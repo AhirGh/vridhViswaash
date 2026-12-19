@@ -44,6 +44,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var accountEmail by mutableStateOf(Auth.email(app)); private set
     var accountName by mutableStateOf(Auth.name(app)); private set
 
+    /** True once this phone's language choice has been compared with the account's saved one (once per sign-in). */
+    private var languageChecked = false
+
     init {
         viewModelScope.launch {
             while (true) {
@@ -60,7 +63,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess {
                     state = it
                     serverError = false
-                    if (settings.langCode == null) lang = Lang.from(it.elder.language)
+                    // The account remembers her language. A phone with no choice of its own takes the account's;
+                    // a phone where she chose one (for example on the Welcome page) saves it to the account.
+                    if (!languageChecked) {
+                        languageChecked = true
+                        if (settings.langCode == null) lang = Lang.from(it.elder.language)
+                        else if (it.elder.language != lang.code) saveLanguage(lang)
+                    }
                     runCatching { Alarms.schedule(getApplication(), it.medicinesToday) }
                 }
                 .onFailure {
@@ -90,6 +99,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     accountName = Auth.name(getApplication())
                     state = null
                     screen = Screen.HOME
+                    languageChecked = false
                     stage = Stage.APP
                     refresh()
                 }
@@ -104,12 +114,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         accountName = null
         state = null
         screen = Screen.HOME
+        languageChecked = false
         stage = if (Auth.available(getApplication())) Stage.WELCOME else Stage.APP
     }
 
     fun chooseLang(l: Lang) {
         settings.langCode = l.code
         lang = l
+        if (stage == Stage.APP) saveLanguage(l) // before sign-in it is saved on the first state load
+    }
+
+    private fun saveLanguage(l: Lang) {
+        viewModelScope.launch { runCatching { api.setLanguage(l.code) } }
     }
 
     fun markDose(taken: Boolean) {

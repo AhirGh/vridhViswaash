@@ -79,6 +79,9 @@ data class ClientAction(
     val text: String? = null,
     val alertId: String? = null,
     val pending: PendingAction? = null,
+    /** For type "device": what the phone should do (open_app, torch, camera, call_contact, call_number) and its argument. */
+    val command: String? = null,
+    val arg: String? = null,
 )
 
 @Serializable

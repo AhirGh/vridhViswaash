@@ -147,10 +147,11 @@ fun Application.saathiModule(
             val text = b.str("text").trim().take(500)
             if (text.isEmpty()) return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "text is required"))
             val lang = Lang.fromCode(b.str("lang")) ?: store.read().elder.language
+            Lang.fromCode(b.str("lang"))?.let { rememberLanguage(store, it) } // the account remembers the language she is using
             val conv = getConversation(b.str("conversationId").ifBlank { null }, owner)
             val reply = shortcutAnswer(conv, text, lang, store) ?: agent.turn?.invoke(store, conv, text, lang) ?: run {
                 conv.turn += 1
-                offlineTurn(text, lang, ToolCtx(store, conv.id, conv.turn))
+                offlineTurn(text, lang, ToolCtx(store, conv.id, conv.turn, lang))
             }
             call.respond(TalkResponse(conv.id, reply.reply, reply.actions, reply.mode))
         }
@@ -184,6 +185,14 @@ fun Application.saathiModule(
         post("/api/alerts/{id}/resolve") {
             val ok = resolveAlert(storeOf(call), call.parameters["id"].orEmpty())
             call.respond(if (ok) HttpStatusCode.OK else HttpStatusCode.NotFound, obj("ok" to ok))
+        }
+
+        // The language choice (English, Hindi or Bangla) is saved with the account, so it follows her to a new phone.
+        post("/api/settings/language") {
+            val l = Lang.fromCode(call.jsonBody().str("lang"))
+                ?: return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "lang must be en, hi or bn"))
+            rememberLanguage(storeOf(call), l)
+            call.respond(obj("ok" to true, "lang" to l.code))
         }
 
         post("/api/reset") {

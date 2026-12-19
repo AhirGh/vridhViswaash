@@ -82,11 +82,12 @@ fun SettingsScreen(vm: AppViewModel) {
             val meds = vm.state?.medicinesToday
             alarms = if (meds == null) "Load your medicines first (check the server)."
             else {
-                Alarms.schedule(context, meds)
+                Alarms.schedule(context, meds, force = true)
                 "${Alarms.upcoming(Alarms.slotsFor(meds)).size} alarms set for the next 7 days."
             }
         }
         if (alarms.isNotEmpty()) Text(alarms, color = SaathiColors.Text, fontSize = 16.sp)
+        OutlineBigButton("Try the ringing screen", Modifier.fillMaxWidth()) { Alarms.testRing(context) }
 
         SectionLabel("For the family member who set this up", Modifier.padding(top = 16.dp))
         Hairline()

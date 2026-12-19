@@ -12,7 +12,7 @@ fun shortcutAnswer(conv: Conversation, text: String, lang: Lang, store: Store): 
     if (answer == Answer.UNCLEAR) return null
 
     conv.turn += 1
-    val reply = resolvePending(pending, answer, lang, ToolCtx(store, conv.id, conv.turn)).copy(mode = "shortcut")
+    val reply = resolvePending(pending, answer, lang, ToolCtx(store, conv.id, conv.turn, lang)).copy(mode = "shortcut")
 
     // Keep the AI's memory of the conversation complete, so its next turn knows what was decided.
     if (conv.contents.lastOrNull()?.role != "user") {

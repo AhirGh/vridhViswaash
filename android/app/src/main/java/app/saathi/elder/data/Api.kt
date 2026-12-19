@@ -69,6 +69,9 @@ class SaathiApi(
     suspend fun scanPrescription(base64: String): ScanReply =
         SaathiJson.decodeFromString(call(post("/api/prescription/scan", SaathiJson.encodeToString(ScanRequest(base64)))))
 
+    /** Saves the language (en, hi or bn) with her account, so it follows her to a new phone. */
+    suspend fun setLanguage(code: String) { call(post("/api/settings/language", """{"lang":"$code"}""")) }
+
     suspend fun confirm(id: String) { call(post("/api/actions/$id/confirm")) }
     suspend fun cancel(id: String) { call(post("/api/actions/$id/cancel")) }
     suspend fun taken(medicineId: String, time: String) { call(post("/api/medicines/$medicineId/taken", SaathiJson.encodeToString(DoseRequest(time)))) }

@@ -144,7 +144,7 @@ private const val MAX_ROUNDS = 6
  */
 suspend fun geminiTurn(conv: Conversation, text: String, lang: Lang, store: Store, transport: GeminiTransport, model: String): AgentReply {
     conv.turn += 1
-    val ctx = ToolCtx(store, conv.id, conv.turn)
+    val ctx = ToolCtx(store, conv.id, conv.turn, lang)
     val historyLength = conv.contents.size
     val actions = mutableListOf<ClientAction>()
     val callMs = mutableListOf<Long>()

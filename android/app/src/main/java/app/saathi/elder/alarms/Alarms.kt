@@ -27,14 +27,17 @@ object Alarms {
     private const val REQUEST_BASE = 4000
     private const val PREFS = "saathi_alarms"
     private const val KEY = "schedule"
+    private const val KEY_ARMED_AT = "armedAt"
+    private const val REARM_AFTER_MS = 6 * 60 * 60 * 1000L
     private val IST = ZoneId.of("Asia/Kolkata")
 
-    data class Slot(val time: String, val names: List<String>)
+    /** One dose time with the medicines due then. [ids] line up with [names] so the ringing screen can mark each one taken. */
+    data class Slot(val time: String, val names: List<String>, val ids: List<String> = emptyList())
 
     fun slotsFor(meds: List<MedicineToday>): List<Slot> =
-        meds.flatMap { m -> m.times.map { it to m.name } }
-            .groupBy({ it.first }, { it.second })
-            .map { (time, names) -> Slot(time, names) }
+        meds.flatMap { m -> m.times.map { Triple(it, m.id, m.name) } }
+            .groupBy { it.first }
+            .map { (time, rows) -> Slot(time, rows.map { it.third }, rows.map { it.second }) }
             .sortedBy { it.time }
 
     /** Alarm instants (epoch millis) for the next [DAYS_AHEAD] days, in India time, after [now]. */
@@ -50,10 +53,37 @@ object Alarms {
         return out
     }
 
-    fun schedule(context: Context, meds: List<MedicineToday>) {
+    /**
+     * Called every time the app loads its medicines (every 15 seconds while it is open).
+     * It only re-arms when the schedule changed, the alarms are gone (force-stop clears them) or the 7-day window is 6 hours old.
+     * [force] re-arms regardless (the Settings button). It also passes the server's "taken" doses to the ring ledger.
+     */
+    fun schedule(context: Context, meds: List<MedicineToday>, force: Boolean = false) {
+        RingActions.syncFromServer(context, meds)
         val slots = slotsFor(meds)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val changed = load(context) != slots
+        val old = System.currentTimeMillis() - prefs.getLong(KEY_ARMED_AT, 0L) > REARM_AFTER_MS
+        val gone = upcoming(slots).isNotEmpty() && !isArmed(context)
+        if (!(force || changed || old || gone)) return
         save(context, slots)
         arm(context, slots)
+        prefs.edit().putLong(KEY_ARMED_AT, System.currentTimeMillis()).apply()
+    }
+
+    /** True when the system still holds our first alarm. A force-stop or a "clear data" removes it. */
+    private fun isArmed(context: Context): Boolean =
+        PendingIntent.getBroadcast(
+            context, REQUEST_BASE, Intent(context, AlarmReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+        ) != null
+
+    /** Rings now, the same way a real dose does (screen, sound, reminders), so it can be tried without waiting for a dose time. */
+    fun testRing(context: Context) {
+        val ctx = context.applicationContext
+        val time = LocalTime.now(IST).withSecond(0).withNano(0).toString().take(5)
+        val ledger = RingLedger(ctx)
+        ledger.reset(ledger.key(RingClock.today(), time))
+        AlarmReceiver.fire(ctx, RingInfo(time, listOf("Test medicine"), emptyList()))
     }
 
     /** Called at boot and after an app update. */
@@ -68,10 +98,11 @@ object Alarms {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         upcoming(slots).forEachIndexed { i, (millis, slot) ->
-            val intent = Intent(context, AlarmReceiver::class.java).apply {
-                putExtra(AlarmReceiver.EXTRA_TIME, slot.time)
-                putExtra(AlarmReceiver.EXTRA_NAMES, slot.names.joinToString(", "))
-            }
+            // No date here: the receiver uses the day the alarm actually fires.
+            val intent = Intent(context, AlarmReceiver::class.java)
+                .putExtra(RingInfo.EXTRA_TIME, slot.time)
+                .putStringArrayListExtra(RingInfo.EXTRA_NAMES, ArrayList(slot.names))
+                .putStringArrayListExtra(RingInfo.EXTRA_IDS, ArrayList(slot.ids))
             val pi = PendingIntent.getBroadcast(
                 context, REQUEST_BASE + i, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
@@ -104,7 +135,7 @@ object Alarms {
 
     private fun save(context: Context, slots: List<Slot>) {
         val arr = JSONArray()
-        slots.forEach { arr.put(JSONObject().put("time", it.time).put("names", JSONArray(it.names))) }
+        slots.forEach { arr.put(JSONObject().put("time", it.time).put("names", JSONArray(it.names)).put("ids", JSONArray(it.ids))) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
     }
 
@@ -114,7 +145,12 @@ object Alarms {
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             val names = o.getJSONArray("names")
-            Slot(o.getString("time"), (0 until names.length()).map { names.getString(it) })
+            val ids = o.optJSONArray("ids") // older saves have none
+            Slot(
+                o.getString("time"),
+                (0 until names.length()).map { names.getString(it) },
+                if (ids == null) emptyList() else (0 until ids.length()).map { ids.getString(it) },
+            )
         }
     }
 }

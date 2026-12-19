@@ -9,6 +9,7 @@ import app.saathi.server.ToolCtx
 import app.saathi.server.langName
 import app.saathi.server.newId
 import app.saathi.server.obj
+import app.saathi.server.device.runDeviceTool
 import app.saathi.server.runTool
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -93,10 +94,10 @@ class LiveSession(
     }
 
     private suspend fun runCalls(calls: List<LiveCall>) {
-        val ctx = ToolCtx(store, conversationId, turn)
+        val ctx = ToolCtx(store, conversationId, turn, lang)
         val answers = calls.map { c ->
             val outcome = try {
-                runTool(c.name, c.args, ctx)
+                runDeviceTool(c.name, c.args, ctx) ?: runTool(c.name, c.args, ctx)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

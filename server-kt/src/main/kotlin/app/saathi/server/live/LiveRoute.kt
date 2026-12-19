@@ -4,10 +4,14 @@ import app.saathi.server.AuthUserKey
 import app.saathi.server.Lang
 import app.saathi.server.SAFE_REPLY
 import app.saathi.server.SYSTEM_PROMPT
+import app.saathi.server.device.DEVICE_ADDENDUM
+import app.saathi.server.device.deviceDeclarations
+import app.saathi.server.geminiDeclarations
 import app.saathi.server.SaathiJson
 import app.saathi.server.UserStores
 import app.saathi.server.contextNote
 import app.saathi.server.obj
+import app.saathi.server.rememberLanguage
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.websocket.webSocket
@@ -70,13 +74,14 @@ fun Application.liveModule(stores: UserStores, env: Map<String, String>) {
             val user = call.attributes.getOrNull(AuthUserKey)
             val store = user?.let { stores.forUser(it.uid) } ?: stores.default
             val lang = Lang.fromCode(call.request.queryParameters["lang"]) ?: store.read().elder.language
+            Lang.fromCode(call.request.queryParameters["lang"])?.let { rememberLanguage(store, it) }
 
             suspend fun tell(vararg pairs: Pair<String, Any?>) = phone.send(Frame.Text(obj(*pairs).toString()))
             fun redact(s: String?): String = (s ?: "unknown problem").replace(key, "***").take(200)
 
             try {
-                val system = "$SYSTEM_PROMPT\n\n${contextNote(store.now(), lang)}\n\n$LIVE_ADDENDUM"
-                val setup = buildSetup(model, voice, lang, system).toString()
+                val system = "$SYSTEM_PROMPT\n\n${contextNote(store.now(), lang)}\n\n$LIVE_ADDENDUM\n\n$DEVICE_ADDENDUM"
+                val setup = buildSetup(model, voice, lang, system, geminiDeclarations() + deviceDeclarations()).toString()
                 client.webSocket("$LIVE_WS_URL?key=$key") {
                     val upstream = this
                     val session = LiveSession(

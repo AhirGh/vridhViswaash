@@ -107,7 +107,7 @@ The microphone, the phone's voice output and the medicine alarms have not been c
 | **3: "Polish and scale"** | hours 30 to 40 | Ready to show publicly: consent and privacy, a real database, fall detection, companionship, weekly reports, a coordinator process, demo numbers. Suggested: H2, H6, H8, H11, H12, H13, H16, H20. |
 | **Later** | no date | Hands-free "Hey Saathi", real pharmacy partner, SMS and WhatsApp, teleconsult, coordinator console, pricing screens, wearables (H7), money help (H14), home services (H15). |
 
-### Phase 1 task board (27 tasks)
+### Phase 1 task board (29 tasks)
 | Task | What | Status | Needs |
 |---|---|---|---|
 | P1-1 | Android project builds | DONE | none |
@@ -117,13 +117,17 @@ The microphone, the phone's voice output and the medicine alarms have not been c
 | P1-5 | Talk screen and Yes/No card | DONE (booking worked on the phone) | none |
 | P1-6 | SOS | DONE (owner confirmed it dials) | none |
 | P1-7 | Medicine alarms and reboot re-arm | BUILT, not tested | the phone |
+| P1-31 | **Full-screen ringing alarm** (`alarms/Ring*.kt`): big screen over the lock screen, Taken and Later, rings again after 3, 3, 4 minutes, Later = 10 min (twice), works offline with a send queue, notification buttons as backup, family told by the server's missed-dose watch (also covers B4 and B5) | BUILT; app compiles; JVM tests in `RingPolicyTest`; **not tried on a phone** | rebuild and reinstall; Settings > "Try the ringing screen"; on Android 14+ allow "full-screen notifications" for Saathi if the screen does not open |
 | P1-8 | Settings | DONE | none |
 | P1-9 | Real Gemini | DONE (en, bn, hi; `gemini-3.5-flash-lite`) | key set |
 | P1-10 | Instant yes/no, no AI call | DONE (0.05 s; books within 1 s on the phone) | none |
 | P1-22 | Speed: fewer Gemini calls | NOT started (planned, measured) | none |
 | P1-19 | Real test phone numbers for SOS | NOT started | owner's numbers |
+| P1-29 | **Three languages (English, Hindi, Bangla), saved with the account** | BUILT; server and app compile; **tests not run; not seen on a phone** | none |
+| P1-28 | **Family alerts**: direct Telegram (no n8n), missed-dose watch, pill count and refill alert, demo mode (also covers P1-14 and P1-15) | BUILT; server and tests compile; **tests not run; not tried with a real bot** | Telegram bot token and username from @BotFather in `.env` |
 | P1-27 | **App redesign** (Welcome, Google sign-in, per-user dashboard, Live, Scan, Settings) | BUILT; app and server compile; **not seen on a phone**; no tests run | Doctor photo at `android/app/src/main/res/drawable-nodpi/welcome_doctor.jpg`; optional Atkinson Hyperlegible font files |
 | P1-26 | **Prescription scan (photo to medicines)**: separate module | BUILT; compiled (see P1-26 notes); **no tests run, not tried with a real photo** | Gemini key (set); phone camera; a real prescription |
+| P1-30 | **Phone control by voice (both batches)**: open app, torch, camera, call saved contact, call spoken number, volume, alarm, timer, WhatsApp message ready to send, notification bar. Separate module | BUILT; app and server compile; 48 new tests pass; **not tried on a phone** | rebuild and reinstall the app, restart the server, allow Contacts, family switches on "Saathi phone control" in Accessibility (notification bar only) |
 | P1-25 | **Live voice (Gemini Live, real-time talk)**: separate module | BUILT; server and app compile; **no tests run, not tried on a phone or against real Gemini Live** | Gemini key (set); phone with mic; headphones for the first test |
 | P1-24 | Google sign-in (Firebase) and one data set per user | BUILT and compiled; **no tests run, not tried on a phone or real Firebase** | Google provider on, Android app registered with SHA-1, `google-services.json`, `SAATHI_REQUIRE_LOGIN=true` |
 | P1-23 | Firestore database (Mumbai) behind the store | BUILT; **not yet run against a real Firestore**; 93 tests passed before the Netty fix, full suite NOT re-run after it | Firebase project, Firestore created, service-account key at `server-kt/firebase-service-account.json`, `FIREBASE_PROJECT_ID` in `.env` |
@@ -200,8 +204,8 @@ Status: DONE = exists and tested on the server/web side. KOTLIN = must be (re)bu
 | B1 | Today's doses with Taken / Later (snooze) on home | 1 | DONE (checked) |
 | B2 | Medicine alarm rings with app closed, phone locked (AlarmManager.setAlarmClock) | 1 | BUILT, not yet tested (needs AI key or phone test) |
 | B3 | Re-arm alarms after reboot and app update (BOOT_COMPLETED receiver) | 1 | BUILT, not yet tested (needs AI key or phone test) |
-| B4 | Alarm screen: big medicine name, spoken aloud, Taken/Later buttons | 2 | TODO |
-| B5 | "Later" snoozes 10 min, twice, then tells family | 2 | TODO |
+| B4 | Alarm screen: big medicine name, Taken/Later buttons (not spoken aloud yet) | 2 | BUILT (P1-31), not tried on a phone |
+| B5 | "Later" snoozes 10 min, twice, then tells family | 2 | BUILT (P1-31): the phone snoozes; the server's DoseWatcher tells the family; not tried on a phone |
 | B6 | Prescription photo to schedule: Gemini vision reads photo, returns JSON, family confirms every line | 2 | TODO |
 | B7 | Running-low detection and reorder offer (stock days) | 2 | PARTIAL |
 | B8 | Order medicines by voice with total, cash on delivery | 1 | DONE (checked) |
@@ -544,9 +548,38 @@ This is the "Tier 3" voice of section 2A, pulled forward by the owner. One modul
 - **Limits and cautions:** a Gemini audio session lasts at most 15 minutes (the screen shows "Start again"); a call that stays silent for 90 s ends itself (`SAATHI_LIVE_IDLE_SECONDS`); every minute of a call uses Gemini credit, so End the call when done; on a phone without echo cancelling the microphone is muted while Saathi speaks (so barge-in is weaker there); use headphones for the first test. Bangla quality of this model is **untested** (do the 15-minute Bangla test). The instant yes/no shortcut is not used here (the model hears "yes" itself).
 - **Done when:** on a real phone she can say "I need a doctor for knee pain", Saathi proposes a slot, the card appears, she says "yes", and the booking is made; interrupting Saathi mid-sentence works; End call stops the audio.
 
+#### P1-29 Three languages, saved with the account (built; owner tests it)
+- **Where the language lives:** on the account (`elder.language` and `settings.language` in her saved data, on the server) and on the phone. `POST /api/settings/language {"lang": "en|hi|bn"}` saves it; `/api/talk` and the live-talk connection also save the language they are called with, so the account always remembers the last one used (`rememberLanguage`, `Phrases.kt`).
+- **Phone:** the language can be chosen on the Welcome page, on the dashboard (three words under the greeting), inside Live talk, and in Settings. On sign-in: a phone with no choice of its own takes the account's language; a phone where a language was chosen saves it to the account. So it follows her to a new phone, and live talk always starts in it. Choosing a language during a live call ends the call and starts a new one in that language.
+- **Text the server writes now follows the language:** the yes card for a booking, an order and a prescription scan (`bookingSummary`, `orderSummary`, `summaryOf`); `ToolCtx` carries the language. With no language given the text is English, as before.
+- **Phone text:** scan error messages are now in all three languages.
+- **Still English:** Settings (for the family member), sign-in error messages, live-talk connection messages, and the Telegram alerts to the family.
+- **Default:** Bangla until a choice is made (the Welcome page asks first). Change `Lang.from` in `data/Models.kt` for another default.
+
+#### P1-28 Family alerts (built; owner tests it)
+Server-only module in `server-kt/.../notify/`; the rest of the server only calls `AlertHub.emit(store, event)`, so with the module off nothing changes.
+- **Telegram without n8n:** the server calls Telegram's bot service directly. A family member taps the link from `POST /api/telegram/link` (a 6-character code, valid 15 minutes, single use), which sends `/start CODE` to our bot; the server's long-polling listener links that chat to the person. `/stop` unlinks. Links are kept in their own file (`data/telegram-links.json`) behind a `LinkStore` interface so the database owner can move them into the database later.
+- **What the family is told (plain English):** SOS, a missed dose, pills running low (about 5 days left; once a day per medicine), an appointment booked, an order placed. Optional copy to an n8n webhook (`N8N_WEBHOOK_URL`).
+- **Missed-dose watch:** every 30 s (5 s in demo) it looks at each person's doses; one that is `SAATHI_MISSED_SECONDS` late (default 900) and not taken is told once and added to the family page feed; "later" restarts the wait; doses already overdue when the server starts are not announced.
+- **Pill count:** `Medicine.pills` (optional). A scan with a duration sets it (days x times a day); each dose taken lowers it and recomputes days left; `POST /api/medicines/{id}/stock {"pills": n}` sets it after a refill. This is the one change in a shared file: `Types.kt` (one field with a default), `Tools.kt` (hooks in `raiseSos`, `markDose`, `confirmPending`), `Auth.kt` (`UserStores.all()`), `Main.kt` (start the module).
+- **Demo mode (`SAATHI_DEMO=true`):** waits shrink to 30 s and `POST /api/demo/dose {"minutes": 1}` adds a tablet due in about a minute, so it rings and can be missed on cue. Do not leave demo mode on for real use.
+- **3-minute demo:** Welcome and Google sign-in; scan a prescription and confirm; the dashboard shows the next dose; press the demo button, let the alarm ring and ignore it, and the family's Telegram shows "has not taken"; Live talk books a doctor; hold SOS and Telegram and the family page both update.
+- **Not done here:** the full-screen ringing screen with big Taken and Later buttons (phone UI, for the UI coworker); the basic-details form and its server save (UI and database coworkers); family messages are English only.
+
 #### P1-27 App redesign (built; owner approved the mockups)
 Same palette, new layout. PR #2's light "linen" pages, side menu, fake OTP login, local-only Medical ID, Privacy and Accessibility pages were removed (they stay in git history, commit 67e0d83). Flow: **Welcome** (doctor photo, one line, Continue, language) -> **Sign in or sign up** (Google through Firebase only) -> **Dashboard** for the signed-in user. Signed-in users skip Welcome; sign-out returns to it; a build with no `google-services.json` goes straight to the dashboard so it can still be tried. Design rules: green voice ring as the one memorable element; rows and thin lines instead of cards; pills only for buttons; amber only for SOS and "check this"; line icons, no emoji; nothing below 14 sp; tap targets 56 to 64 dp; ring breathes only with animations on. Text for the new screens is in English, Hindi and Bangla (`Strings.kt`; needs a native speaker's review); Settings is English for the family member. A new user's dashboard shows their Google name (server `personalise`). Database use is unchanged: Firebase Auth plus one small saved record per user.
 - **To finish:** put the doctor photo at `res/drawable-nodpi/welcome_doctor.jpg`; add `atkinson_regular.ttf` and `atkinson_bold.ttf` and point `SaathiFont` in `Theme.kt` at them (the phone font is used until then).
+
+#### P1-30 Phone control by voice (both batches built, not yet tried on a phone)
+The owner's elder asked for Gemini-like control of the phone. Live talk only (the typed screen does not list these tools). Flow: Gemini calls a device tool -> server `device/DeviceTools.kt` checks and sends `ClientAction.Device(command, arg)` -> phone `device/DeviceControl.kt` does it; a failure is sent back to Saathi as a note so she tells the elder instead of pretending.
+- **Batch 1 (built):** `open_app`, `set_torch`, `open_camera`, `call_saved_contact`, `call_number`.
+- **Safety:** `call_number` is two steps (read the digits back, call only after her yes in a LATER turn; the server enforces it per conversation, once only). `*` and `#` are refused (dial-code tricks). 3-digit emergency numbers (100, 101, 102, 108, 112) dial at once. Two contacts that fit a name are never guessed (Saathi asks which). The phone re-checks the number before dialling.
+- **Files:** server `device/DeviceTools.kt`, test `device/DeviceToolsTest.kt` (17); phone `device/Matchers.kt` (app and contact matching, pure Kotlin), `device/DeviceControl.kt`, test `DeviceMatchersTest.kt` (18). Small hooks: `Types.kt` (ClientAction.Device), `LiveSession.kt` (try device tools first), `LiveRoute.kt` (tool list and prompt), `Models.kt`, `LiveScreen.kt`, manifest (READ_CONTACTS and the app-list query), `MainActivity.kt` (permission prompt).
+- **Limits:** works only while the live screen is open (Android blocks launching apps from the background). It cannot tap inside other apps. Wi-Fi, Bluetooth and mobile data cannot be switched by an app.
+- **Batch 2 (built):** `set_volume` (up, down, max; changes the call stream and the music stream), `set_alarm` (phone clock app, 24-hour HH:MM, silent, needs SET_ALARM), `set_timer` (1 to 720 minutes), `send_whatsapp` (opens the chat with her words typed in via wa.me; **she taps Send herself, Saathi never sends**; care-circle numbers come from the server, others from her phone book; a 10-digit number gets 91 in front), `open_notification_bar` (notifications or quick settings, through `access/PhoneAccessService.kt`, an Accessibility service that listens to no events and reads no screen; if it is off, the Accessibility settings page opens for the family and Saathi tells her).
+- **Tests:** server `DeviceToolsTest` 25, phone `DeviceMatchersTest` 23.
+- **Not possible for an app:** Wi-Fi, Bluetooth, mobile data switches (Android blocks them); tapping inside other apps.
+- **Done when:** on the phone, "open YouTube", "torch on", "open the camera", "call <a saved contact>" and "call 9830012345" (with the read-back and her yes) all work, and "open Snapchat" gets a kind "not on this phone"; "volume up", "alarm at 6:30", "timer 10 minutes", "WhatsApp Arjun I am fine" (opens with the text typed in, nothing sent), and "open the notification bar" (after the family switches the Accessibility service on) all work.
 
 #### P1-26 Prescription scan and live-voice upgrades (built; owner tests it)
 Owner's test of live talk: "very useful". Feedback turned into these changes.
@@ -726,7 +759,7 @@ Update this section after every task, with dates.
 - Built since the bullets below were written: Google login with one data set per user (P1-24), Firestore storage code (P1-23), live voice talk with Gemini Live (P1-25), prescription scan and live upgrades (P1-26), and the app redesign (P1-27). PR #2's demo pages and fake OTP login were removed.
 - Verified: 93 server tests passed once (before login, live and scan code). About 30 tests added since were **not run**. Live talk was tried on a phone by the owner and found useful. Login, scan and the redesign have **not** been seen on a phone.
 - Firestore: the API is not enabled in the Firebase project yet, so the server runs with `SAATHI_STORE=json` (local file) and `SAATHI_REQUIRE_LOGIN=true`.
-- Open items found in review: language is saved only on the phone (not per account); the yes-card text from the server is English; doctor photo and Atkinson font are missing; family web page has no login.
+- Open items found in review (the language ones are now fixed, see P1-29): doctor photo and Atkinson font are missing; family web page has no login.
 - The bullets below that say "61 tests", "no login" or "Gemini Live not built" are out of date.
 
 - **Server:** the Kotlin server `server-kt/` is the one to use (Ktor). 61 tests pass (`cd server-kt && ./gradlew test --no-daemon`). A live run was checked: Bangla booking with yes, SOS, dashboard at `/family`, static CSS. The original TypeScript `server/` and React `web/` still exist and are unused; do not edit them; delete when the owner agrees.

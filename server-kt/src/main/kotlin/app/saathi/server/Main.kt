@@ -1,6 +1,7 @@
 package app.saathi.server
 
 import app.saathi.server.live.liveModule
+import app.saathi.server.notify.notifyModule
 import app.saathi.server.ocr.ocrModule
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -54,6 +55,12 @@ fun main() {
             liveModule(stores, env)
         } catch (e: Exception) {
             System.err.println("[saathi] live voice could not start (the rest works): ${e.message}")
+        }
+        // Family alerts (Telegram, missed doses, refills) are a separate module too.
+        try {
+            notifyModule(stores, env)
+        } catch (e: Exception) {
+            System.err.println("[saathi] family alerts could not start (the rest works): ${e.message}")
         }
         // Prescription scan is a separate module too.
         try {

@@ -41,7 +41,7 @@ private const val MAX_ROUNDS = 6
  */
 suspend fun claudeTurn(conv: Conversation, text: String, lang: Lang, store: Store, transport: ClaudeTransport): AgentReply {
     conv.turn += 1
-    val ctx = ToolCtx(store, conv.id, conv.turn)
+    val ctx = ToolCtx(store, conv.id, conv.turn, lang)
     val historyLength = conv.claude.size
     val actions = mutableListOf<ClientAction>()
     conv.claude += ClaudeMsg("user", listOf(ClaudeBlock.Text(text)))

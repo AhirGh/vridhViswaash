@@ -63,10 +63,10 @@ fun ScanScreen(vm: AppViewModel) {
     var photo by remember { mutableStateOf<Uri?>(null) }
 
     fun friendly(e: Throwable): String = when {
-        e is UnauthorizedException -> "Please sign in first."
-        e is ApiException && e.message.orEmpty().contains("422") -> "I could not find medicines in this picture. Lay the paper flat in good light and try again."
-        e is ApiException && e.message.orEmpty().contains("503") -> "Prescription scan is not switched on at the server (it needs the Gemini key)."
-        else -> "Could not read the picture right now. Check the server and try again."
+        e is UnauthorizedException -> S.SIGN_FIRST.text(lang)
+        e is ApiException && e.message.orEmpty().contains("422") -> S.SCAN_ERR_NONE.text(lang)
+        e is ApiException && e.message.orEmpty().contains("503") -> S.SCAN_ERR_OFF.text(lang)
+        else -> S.SCAN_ERR_READ.text(lang)
     }
 
     fun scan(uri: Uri) {
@@ -75,7 +75,7 @@ fun ScanScreen(vm: AppViewModel) {
         scope.launch {
             val b64 = withContext(Dispatchers.IO) { ImageUtil.jpegBase64(context, uri) }
             if (b64 == null) {
-                message = "That picture could not be opened. Please try another."
+                message = S.SCAN_ERR_OPEN.text(lang)
                 phase = Phase.PICK
                 return@launch
             }
@@ -112,7 +112,7 @@ fun ScanScreen(vm: AppViewModel) {
                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
                         photo = uri
                         camera.launch(uri)
-                    }.onFailure { message = "The camera could not be opened. Choose a picture from the gallery instead." }
+                    }.onFailure { message = S.SCAN_ERR_CAMERA.text(lang) }
                 }
                 OutlineBigButton(S.PICK_GALLERY.text(lang), Modifier.fillMaxWidth(), icon = Icons.Outlined.Image) {
                     gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

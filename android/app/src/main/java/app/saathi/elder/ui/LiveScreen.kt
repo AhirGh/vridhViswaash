@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.saathi.elder.auth.Auth
+import app.saathi.elder.device.DeviceControl
 import app.saathi.elder.live.LiveController
 import app.saathi.elder.live.LiveController.Status
 import app.saathi.elder.sos.Sos
@@ -50,7 +51,9 @@ fun LiveScreen(vm: AppViewModel) {
     val listState = rememberLazyListState()
     var busy by remember { mutableStateOf(false) }
 
-    val ctl = remember {
+    // Keyed by language: choosing another language ends this call and starts a new one in it.
+    val ctl = remember(lang) {
+        val self = arrayOfNulls<LiveController>(1) // lets an action report back to its own call
         LiveController(
             context = context.applicationContext,
             baseUrl = { vm.settings.baseUrl },
@@ -61,15 +64,18 @@ fun LiveScreen(vm: AppViewModel) {
                 when (a.type) {
                     "call" -> a.phone?.let { Sos.dial(context, it) }
                     "scan" -> vm.screen = AppViewModel.Screen.SCAN
+                    // Phone control by voice. A failure goes back to Saathi so she tells her, instead of pretending it worked.
+                    "device" -> (DeviceControl.run(context, a.command, a.arg, a.phone, a.text) as? DeviceControl.Result.Failed)
+                        ?.let { f -> self[0]?.note("The phone could not do it: ${f.why} Tell her in one short, kind sentence.") }
                     // The alert is already raised on the server. The phone also dials the first person in her care circle.
                     "sos" -> vm.state?.contacts?.minByOrNull { it.notifyOrder }?.let { Sos.dial(context, it.phone) }
                 }
             },
-        )
+        ).also { self[0] = it }
     }
 
-    LaunchedEffect(Unit) { ctl.start() }
-    DisposableEffect(Unit) { onDispose { ctl.stop() } }
+    LaunchedEffect(ctl) { ctl.start() }
+    DisposableEffect(ctl) { onDispose { ctl.stop() } }
     LaunchedEffect(ctl.lines.size, ctl.card) { if (ctl.lines.isNotEmpty()) listState.animateScrollToItem(ctl.lines.size) }
 
     val statusText = when (ctl.status) {
@@ -86,6 +92,8 @@ fun LiveScreen(vm: AppViewModel) {
             Text(S.LIVE_TITLE.text(lang), color = SaathiColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             RoundIconButton(Icons.Outlined.Close, S.CLOSE.text(lang)) { ctl.stop(); vm.screen = AppViewModel.Screen.HOME }
         }
+
+        LanguageChoice(lang) { vm.chooseLang(it) }
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             VoiceRing(128.dp, active = ctl.status == Status.LISTENING || ctl.status == Status.SPEAKING, description = statusText)

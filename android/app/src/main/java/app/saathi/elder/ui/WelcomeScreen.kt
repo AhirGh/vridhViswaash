@@ -71,8 +71,8 @@ fun WelcomeScreen(vm: AppViewModel) {
 
 /** Three languages as plain words; the current one is underlined in green. Each is at least 48 dp tall. */
 @Composable
-fun LanguageChoice(current: Lang, onPick: (Lang) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+fun LanguageChoice(current: Lang, arrangement: Arrangement.Horizontal = Arrangement.Center, onPick: (Lang) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = arrangement) {
         listOf(Lang.BN, Lang.HI, Lang.EN).forEach { l ->
             val selected = l == current
             Box(

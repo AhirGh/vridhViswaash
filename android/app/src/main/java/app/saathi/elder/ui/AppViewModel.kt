@@ -9,10 +9,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.saathi.elder.alarms.Alarms
 import app.saathi.elder.auth.Auth
+import app.saathi.elder.data.AddContactRequest
 import app.saathi.elder.data.AppState
 import app.saathi.elder.data.Lang
 import app.saathi.elder.data.SaathiApi
 import app.saathi.elder.data.SaathiJson
+import app.saathi.elder.data.ScanReply
 import app.saathi.elder.data.UnauthorizedException
 import app.saathi.elder.data.UpdateSettingsRequest
 import app.saathi.elder.data.nextDose
@@ -31,8 +33,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var screen by mutableStateOf(Screen.HOME)
     /** Set by the home screen to start the talk screen with a request already asked. */
     var autoAsk by mutableStateOf<String?>(null)
+    /** Set by ScanScreen when the user chooses to edit scanned items in the full Prescription Form. */
+    var pendingScanForForm by mutableStateOf<ScanReply?>(null)
 
-    enum class Screen { HOME, TALK, SETTINGS, LIVE, SCAN, PRESCRIPTION_FORM, HEALTH_METRICS }
+    enum class Screen { HOME, MEDICINES, PEOPLE, SETTINGS, TALK, LIVE, SCAN, PRESCRIPTION_FORM, HEALTH_METRICS }
 
     /**
      * Where the person is in the journey. Signed-in people go straight to the dashboard.
@@ -169,4 +173,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             refresh()
         }
     }
+
+    fun markSlotTaken(time: String) {
+        val meds = state?.medicinesToday.orEmpty().filter { m -> m.doses.any { it.time == time && it.status != "taken" } }
+        if (meds.isEmpty()) return
+        viewModelScope.launch {
+            meds.forEach { m -> runCatching { api.taken(m.id, time) } }
+            refresh()
+        }
+    }
+
+    fun updateMedicineStock(medicineId: String, pills: Int, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = runCatching { api.updateStock(medicineId, pills) }
+            if (res.isSuccess) refresh()
+            onDone(res)
+        }
+    }
+
+    fun orderMedicineRefill(medicineId: String, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = runCatching { api.orderMedicine(medicineId) }
+            if (res.isSuccess) refresh()
+            onDone(res)
+        }
+    }
+
+    fun markOrderReceived(orderId: String, medicineId: String? = null, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = runCatching { api.markOrderReceived(orderId, medicineId) }
+            if (res.isSuccess) refresh()
+            onDone(res)
+        }
+    }
+
+    fun addPerson(name: String, relation: String, phone: String, onDone: (Result<Unit>) -> Unit) {
+        viewModelScope.launch {
+            val res = runCatching { api.addContact(AddContactRequest(name.trim(), relation.trim(), phone.trim())) }.map { }
+            if (res.isSuccess) refresh()
+            onDone(res)
+        }
+    }
+
+    fun verifyFamilyPin(pin: String): Boolean = pin == settings.familyPin
 }

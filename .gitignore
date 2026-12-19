@@ -1,10 +1,53 @@
-node_modules
-dist
-server/data/*.json
+# Node / Web
+node_modules/
+dist/
+
+# Secrets & local runtime data
+.agents
 .env
-*.log
-*.apk
-.gradle/
-build/
-local.properties
+*.env.local
+!.env.example
+server/data/*.json
+server-kt/data/
 **/tts-cache/
+
+# Gradle & Android build outputs / packages
+**/.gradle/
+**/.kotlin/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.aar
+*.dex
+*.class
+*.hprof
+.cxx/
+.externalNativeBuild/
+local.properties
+captures/
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+
+# Signing keys
+*.jks
+*.keystore
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# IDE, compiler & OS artifacts
+.idea/
+.vscode/
+*.iml
+*.salive
+*.log
+hs_err_pid*
+replay_pid*
+*.swp
+*~
+.DS_Store
+Thumbs.db

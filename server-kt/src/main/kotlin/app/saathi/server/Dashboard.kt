@@ -83,11 +83,11 @@ fun HTML.familyPage(s: StateView) {
                 }
                 div {
                     style = "display:flex;flex-direction:column;gap:4px"
-                    span("nav-item on") { +"Today" }
-                    span("nav-item") { +"Check-ins" }
-                    span("nav-item") { +"Medicines" }
-                    span("nav-item") { +"Appointments" }
-                    span("nav-item") { +"Care circle" }
+                    a(href = "#today", classes = "nav-item on") { +"Today" }
+                    a(href = "#discipline", classes = "nav-item") { +"Medicine discipline" }
+                    a(href = "#metrics", classes = "nav-item") { +"Weekly health stats" }
+                    a(href = "#history", classes = "nav-item") { +"Saved Rx & history" }
+                    a(href = "#care-circle", classes = "nav-item") { +"Care circle" }
                 }
                 div("small") {
                     style = "margin-top:auto;border-top:1px solid var(--border);padding-top:16px"
@@ -143,13 +143,142 @@ fun HTML.familyPage(s: StateView) {
                 }
 
                 div("wrap") {
+                    attributes["id"] = "today"
                     stat("Check-in", if (checkin != null) "Done" else "Not yet",
                         if (checkin != null) "Sleep ${checkin.sleep} · pain ${checkin.pain}" else "Saathi asks when she talks",
                         if (checkin != null) "color:var(--green)" else "")
-                    stat("Medicines", "$takenCount of ${doses.size} taken", if (dueCount > 0) "$dueCount due now" else "Nothing overdue")
-                    stat("Doctor", nextAppt?.doctorName ?: "None booked",
-                        nextAppt?.let { formatSlot(it.time) } ?: "She can book by voice", "font-size:22px")
-                    stat("Mood today", checkin?.mood ?: "—", checkin?.notes?.ifBlank { null } ?: "From the daily check-in", "font-size:22px")
+                    stat("Medicines today", "$takenCount of ${doses.size} taken", if (dueCount > 0) "$dueCount due now" else "Nothing overdue")
+                    stat("7-day discipline", "${s.medicineDiscipline.adherencePercent}%",
+                        "${s.medicineDiscipline.takenDoses}/${s.medicineDiscipline.scheduledDoses} doses · ${s.medicineDiscipline.streakDays}d streak",
+                        if (s.medicineDiscipline.adherencePercent >= 80) "color:var(--green)" else "color:var(--amber)")
+                    val topMetric = s.weeklyMetrics.firstOrNull()
+                    stat("Health metrics (7d)",
+                        topMetric?.let { m ->
+                            if (m.avgSecondary != null) "${m.avgValue.toInt()}/${m.avgSecondary.toInt()}" else "${m.avgValue}"
+                        } ?: "None yet",
+                        topMetric?.let { "${it.label} avg (${it.unit}) · ${it.readingCount} logged" } ?: nextAppt?.let { "Dr: ${it.doctorName}" } ?: "Optional manual or report log",
+                        "font-size:22px")
+                }
+
+                div("wrap") {
+                    section("panel") {
+                        attributes["id"] = "discipline"
+                        style = "flex:3 1 380px"
+                        div("between") {
+                            style = "align-items:center"
+                            h2 { +"Medicine discipline (7-day)" }
+                            span("chip" + if (s.medicineDiscipline.adherencePercent >= 80) "" else " amber") { +s.medicineDiscipline.gradeLabel }
+                        }
+                        div("small") {
+                            +"${s.medicineDiscipline.takenDoses} taken · ${s.medicineDiscipline.snoozedDoses} snoozed · ${s.medicineDiscipline.missedDoses} missed · ${s.medicineDiscipline.distinctMedicinesEver} unique medicines tracked"
+                        }
+                        div("bar-week") {
+                            for (day in s.medicineDiscipline.dailyBreakdown) {
+                                div("bar-col") {
+                                    div("bar-track") {
+                                        div("bar-fill" + if (day.scheduled == 0 || day.percent >= 80) "" else " amber") {
+                                            style = "height:${day.percent.coerceIn(6, 100)}%"
+                                        }
+                                    }
+                                    div("small") { style = "font-size:12px"; +"${day.percent}%" }
+                                    div("small") { style = "font-weight:600;color:var(--text)"; +day.dayLabel }
+                                }
+                            }
+                        }
+                        if (s.medicineDiscipline.slotBreakdown.isNotEmpty()) {
+                            div("chips") {
+                                for (slot in s.medicineDiscipline.slotBreakdown) {
+                                    span("chip" + if (slot.percent >= 80) "" else " plain") {
+                                        +"${slot.slot}: ${slot.taken}/${slot.scheduled} (${slot.percent}%)"
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    section("panel") {
+                        attributes["id"] = "metrics"
+                        style = "flex:3 1 380px"
+                        h2 { +"Weekly statistical health metrics" }
+                        if (s.weeklyMetrics.isEmpty()) {
+                            div("small") {
+                                +"No health metrics logged in the last 7 days. Blood pressure, blood sugar, heart rate, and checkup report scans are optional and appear here automatically when logged."
+                            }
+                        } else {
+                            div("metric-grid") {
+                                for (m in s.weeklyMetrics) {
+                                    val latestText = if (m.latestSecondary != null) "${m.latestValue.toInt()}/${m.latestSecondary.toInt()}" else "${m.latestValue}"
+                                    val avgText = if (m.avgSecondary != null) "${m.avgValue.toInt()}/${m.avgSecondary.toInt()}" else "${m.avgValue}"
+                                    val rangeText = if (m.minSecondary != null && m.maxSecondary != null) {
+                                        "${m.minValue.toInt()}–${m.maxValue.toInt()} / ${m.minSecondary.toInt()}–${m.maxSecondary.toInt()}"
+                                    } else {
+                                        "${m.minValue} – ${m.maxValue}"
+                                    }
+                                    val deltaText = m.deltaFromLastWeek?.let { d ->
+                                        val sign = if (d > 0) "+" else ""
+                                        "$sign$d vs prior 7d"
+                                    } ?: "First logged week"
+
+                                    div("metric-card") {
+                                        div("between") {
+                                            div { style = "font-weight:600"; +"${m.label} (${m.unit})" }
+                                            span("chip plain") { +"n=${m.readingCount}" }
+                                        }
+                                        div("stat-value") { style = "font-size:24px;margin-top:4px"; +"Avg $avgText" }
+                                        div("small") { +"Latest: $latestText (${m.latestDate}) · Range: $rangeText" }
+                                        div("small") { +"Trend: $deltaText" }
+                                        val maxAxis = m.points.mapNotNull { it.avgValue }.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+                                        div("bar-week compact") {
+                                            for (pt in m.points) {
+                                                val h = pt.avgValue?.let { ((it / maxAxis) * 100.0).toInt().coerceIn(12, 100) } ?: 6
+                                                div("bar-col") {
+                                                    div("bar-track compact") {
+                                                        div("bar-fill" + if (pt.count == 0) " empty" else "") {
+                                                            style = "height:${h}%"
+                                                        }
+                                                    }
+                                                    div("small") { style = "font-size:11px"; +pt.dayLabel }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                div("wrap") {
+                    section("panel") {
+                        attributes["id"] = "history"
+                        style = "flex:3 1 380px"
+                        h2 { +"Medicine history & saved forms (${s.medicineHistory.size} tracked)" }
+                        div("small") { +"Every medicine taken or saved via form/AI scan is kept across reinstalls for fast reuse." }
+                        if (s.medicineHistory.isEmpty()) {
+                            div("small") { +"No recorded medicines yet." }
+                        } else {
+                            for (h in s.medicineHistory.take(12)) {
+                                div("dose") {
+                                    div {
+                                        div { style = "font-weight:600"; +"${h.name} ${h.dose}".trim() }
+                                        div("small") {
+                                            +"${h.lastTimes.ifEmpty { listOf("as needed") }.joinToString(", ")} · Taken ${h.totalDosesTaken}x · Forms ${h.prescriptionCount}x"
+                                        }
+                                    }
+                                    span("chip plain") { +h.source.uppercase() }
+                                }
+                            }
+                        }
+                        if (s.prescriptions.isNotEmpty()) {
+                            div("small") { style = "margin-top:8px;font-weight:600;color:var(--text)"; +"Recent saved prescriptions (${s.prescriptions.size})" }
+                            for (rx in s.prescriptions.take(5)) {
+                                val title = rx.title.ifBlank { rx.doctor.ifBlank { "Saved prescription" } }
+                                div("small") {
+                                    +"• $title (${rx.medicines.size} meds · ${rx.overallConfidence.uppercase()} ${rx.confidenceScore}%)"
+                                }
+                            }
+                        }
+                    }
                 }
 
                 div("wrap") {
@@ -197,6 +326,7 @@ fun HTML.familyPage(s: StateView) {
                         }
                     }
                     section("panel") {
+                        attributes["id"] = "care-circle"
                         style = "flex:1 1 280px"
                         h2 { +"Care circle" }
                         for ((i, c) in s.contacts.withIndex()) {

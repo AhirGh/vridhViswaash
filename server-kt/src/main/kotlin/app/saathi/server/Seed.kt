@@ -53,5 +53,19 @@ fun seedDb(now: Instant): Db {
             FeedEvent("f_setup", now.toString(), "system", "Saathi is set up for Kamala", "Medicines, doctors and the care circle are ready.", "info"),
         ),
         alerts = mutableListOf(),
-    )
+    ).also { seeded ->
+        seeded.medicines.forEach { m ->
+            recordMedicineUsage(
+                db = seeded,
+                name = m.name,
+                dose = m.dose,
+                times = m.times,
+                instructions = m.instructions,
+                durationDays = m.stockDays,
+                source = "seed",
+                nowIso = now.toString(),
+                incrementPrescription = true,
+            )
+        }
+    }
 }

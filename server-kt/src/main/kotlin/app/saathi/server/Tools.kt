@@ -189,6 +189,20 @@ fun markDose(store: Store, medicineId: String, time: String, status: String): To
             db.doseLogs = db.doseLogs.filterNot { it.medicineId == med.id && it.date == date && it.time == time }.toMutableList()
         }
         db.doseLogs.add(DoseLog(newId("dl"), med.id, date, time, status, now.toString()))
+        if (status == "taken") {
+            recordMedicineUsage(
+                db = db,
+                name = med.name,
+                dose = med.dose,
+                times = med.times,
+                instructions = med.instructions,
+                durationDays = med.stockDays,
+                source = "taken",
+                nowIso = now.toString(),
+                incrementTaken = true,
+            )
+        }
+        pruneOldDoseLogs(db, now)
         addFeed(
             db, now, "medicine",
             if (status == "taken") "Took ${med.name}" else "Said \"later\" to ${med.name}",
@@ -235,6 +249,17 @@ fun confirmPending(store: Store, id: String, by: ConfirmBy): ToolOutcome {
                     if (dup) { skipped += m.name; continue }
                     db.medicines.add(Medicine(newId("m"), m.name, "", m.dose, m.times, m.instructions, m.durationDays ?: 30, ""))
                     added += m.name
+                    recordMedicineUsage(
+                        db = db,
+                        name = m.name,
+                        dose = m.dose,
+                        times = m.times,
+                        instructions = m.instructions,
+                        durationDays = m.durationDays ?: 30,
+                        source = "scan",
+                        nowIso = now.toString(),
+                        incrementPrescription = true,
+                    )
                 }
                 p.status = "confirmed"
                 addFeed(db, now, "medicine", "${added.size} medicine(s) added from a prescription", added.joinToString(", ").ifBlank { "nothing new" }, "info")

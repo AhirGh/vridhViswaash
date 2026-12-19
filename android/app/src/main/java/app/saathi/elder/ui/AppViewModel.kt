@@ -12,11 +12,14 @@ import app.saathi.elder.auth.Auth
 import app.saathi.elder.data.AppState
 import app.saathi.elder.data.Lang
 import app.saathi.elder.data.SaathiApi
+import app.saathi.elder.data.SaathiJson
 import app.saathi.elder.data.UnauthorizedException
+import app.saathi.elder.data.UpdateSettingsRequest
 import app.saathi.elder.data.nextDose
 import app.saathi.elder.data.ServerSettings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings = ServerSettings(app)
@@ -29,7 +32,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Set by the home screen to start the talk screen with a request already asked. */
     var autoAsk by mutableStateOf<String?>(null)
 
-    enum class Screen { HOME, TALK, SETTINGS, LIVE, SCAN }
+    enum class Screen { HOME, TALK, SETTINGS, LIVE, SCAN, PRESCRIPTION_FORM, HEALTH_METRICS }
 
     /**
      * Where the person is in the journey. Signed-in people go straight to the dashboard.
@@ -45,6 +48,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var accountName by mutableStateOf(Auth.name(app)); private set
 
     init {
+        // Hydrate cached offline snapshot if signed in (reinstall clears prefs, then refresh() restores from cloud).
+        if (stage == Stage.APP) {
+            settings.cachedStateJson?.let { raw ->
+                runCatching { SaathiJson.decodeFromString<AppState>(raw) }.getOrNull()?.let { cached ->
+                    state = cached
+                    if (settings.langCode == null) {
+                        val restored = Lang.from(cached.settings.language.ifBlank { cached.elder.language })
+                        lang = restored
+                        settings.langCode = restored.code
+                    }
+                    runCatching { Alarms.schedule(getApplication(), cached.medicinesToday) }
+                }
+            }
+        }
         viewModelScope.launch {
             while (true) {
                 refresh()
@@ -60,7 +77,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess {
                     state = it
                     serverError = false
-                    if (settings.langCode == null) lang = Lang.from(it.elder.language)
+                    runCatching { settings.cachedStateJson = SaathiJson.encodeToString(it) }
+                    // After uninstall/reinstall, local prefs are blank: restore language & customisations from server account.
+                    if (settings.langCode == null) {
+                        val serverLang = Lang.from(it.settings.language.ifBlank { it.elder.language })
+                        lang = serverLang
+                        settings.langCode = serverLang.code
+                    }
                     runCatching { Alarms.schedule(getApplication(), it.medicinesToday) }
                 }
                 .onFailure {
@@ -103,13 +126,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         accountEmail = null
         accountName = null
         state = null
+        settings.cachedStateJson = null
+        settings.langCode = null
         screen = Screen.HOME
         stage = if (Auth.available(getApplication())) Stage.WELCOME else Stage.APP
+    }
+
+    fun updateSpeakSlower(slower: Boolean) {
+        if (stage == Stage.APP) {
+            viewModelScope.launch {
+                runCatching { api.saveSettings(UpdateSettingsRequest(speakSlower = slower)) }
+            }
+        }
     }
 
     fun chooseLang(l: Lang) {
         settings.langCode = l.code
         lang = l
+        if (stage == Stage.APP) {
+            viewModelScope.launch {
+                runCatching { api.saveSettings(UpdateSettingsRequest(language = l.code)) }
+                refresh()
+            }
+        }
     }
 
     fun markDose(taken: Boolean) {

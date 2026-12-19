@@ -229,3 +229,12 @@ a { color: inherit; text-decoration: none; }
 .btn-sm.green { border: 0; background: var(--green); color: var(--ink-on-green); }
 .dose { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .dose:last-child { border-bottom: 0; }
+.bar-week { display: flex; gap: 10px; align-items: flex-end; justify-content: space-between; padding-top: 8px; }
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.bar-track { width: 100%; max-width: 34px; height: 78px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); display: flex; align-items: flex-end; overflow: hidden; padding: 2px; }
+.bar-track.compact { height: 52px; max-width: 24px; }
+.bar-fill { width: 100%; border-radius: 7px; background: var(--green); }
+.bar-fill.amber { background: var(--amber); }
+.bar-fill.empty { background: var(--border-2); opacity: 0.4; }
+.metric-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+.metric-card { flex: 1 1 240px; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }

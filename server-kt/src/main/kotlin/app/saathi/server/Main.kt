@@ -1,6 +1,7 @@
 package app.saathi.server
 
 import app.saathi.server.live.liveModule
+import app.saathi.server.metrics.metricsModule
 import app.saathi.server.ocr.ocrModule
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -60,6 +61,12 @@ fun main() {
             ocrModule(stores, env)
         } catch (e: Exception) {
             System.err.println("[saathi] prescription scan could not start (the rest works): ${e.message}")
+        }
+        // Health checkup metrics & report scan module.
+        try {
+            metricsModule(stores, env)
+        } catch (e: Exception) {
+            System.err.println("[saathi] health metrics could not start (the rest works): ${e.message}")
         }
     }.start(wait = true)
 }

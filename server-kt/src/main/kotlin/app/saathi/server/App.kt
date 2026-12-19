@@ -38,6 +38,12 @@ data class StateView(
     val alerts: List<Alert>,
     val checkins: List<Checkin>,
     val pending: List<PendingAction>,
+    val settings: UserSettings = UserSettings(),
+    val prescriptions: List<PrescriptionRecord> = emptyList(),
+    val medicineHistory: List<MedicineHistoryEntry> = emptyList(),
+    val healthMetrics: List<HealthMetricEntry> = emptyList(),
+    val medicineDiscipline: MedicineDisciplineStats = MedicineDisciplineStats(),
+    val weeklyMetrics: List<WeeklyMetricStats> = emptyList(),
 )
 
 @Serializable
@@ -62,6 +68,12 @@ fun buildState(store: Store, mode: String): StateView {
         alerts = db.alerts.take(10),
         checkins = db.checkins.take(7),
         pending = db.pendingActions.filter { it.status == "awaiting" },
+        settings = db.settings,
+        prescriptions = db.prescriptions.take(30),
+        medicineHistory = effectiveMedicineHistory(db, now.toString()),
+        healthMetrics = db.healthMetrics.take(50),
+        medicineDiscipline = computeMedicineDiscipline(db, now),
+        weeklyMetrics = computeWeeklyHealthMetrics(db, now),
     )
 }
 
@@ -139,6 +151,28 @@ fun Application.saathiModule(
         }
 
         get("/api/state") { call.respond(buildState(storeOf(call), agent.provider)) }
+
+        post("/api/settings") {
+            val store = storeOf(call)
+            val b = call.jsonBody()
+            val langCode = b.str("language").ifBlank { null }
+            val lang = langCode?.let { Lang.fromCode(it) }
+            val updated = store.update { db ->
+                val cur = db.settings
+                val next = cur.copy(
+                    language = lang ?: cur.language,
+                    speakSlower = (b["speakSlower"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: cur.speakSlower,
+                    voiceMode = b.str("voiceMode").ifBlank { cur.voiceMode },
+                    confirmReadBack = (b["confirmReadBack"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: cur.confirmReadBack,
+                    addressStyle = b.str("addressStyle").ifBlank { cur.addressStyle },
+                    updatedAt = store.now().toString(),
+                )
+                db.settings = next
+                if (lang != null) db.elder = db.elder.copy(language = lang)
+                next
+            }
+            call.respond(updated)
+        }
 
         post("/api/talk") {
             val store = storeOf(call)

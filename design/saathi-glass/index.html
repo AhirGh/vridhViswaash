@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saathi · Glass prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --latin:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --font:'Noto Sans Bengali',var(--latin),system-ui,sans-serif;
+  --ink:#143129; --mut:#44594f; --green:#086747; --mint:#DDF2E6;
+  --amber:#714518; --amber-bg:#FFF4E2; --red:#B3261E;
+  --line:#D4E2DB;
+  --glass:rgba(255,255,255,.9);
+  --glass-soft:rgba(255,255,255,.72);
+  --shadow:0 6px 18px rgba(8,80,55,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);color:var(--ink);background:#0f2a21;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #086747;outline-offset:2px}
+.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.nb{white-space:nowrap}
+
+/* ---------- toolbar + stage ---------- */
+.toolbar{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 20px;background:rgba(10,30,23,.9);backdrop-filter:blur(12px);color:#d7efe3;font-size:14px}
+.toolbar b{font-weight:700;margin-right:4px;color:#fff}
+.seg{display:flex;background:rgba(255,255,255,.1);border-radius:12px;padding:3px}
+.seg button{padding:7px 14px;border-radius:9px;font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:#fff;color:#0f2a21}
+.clock{display:flex;align-items:center;gap:6px}
+.clock select{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:7px 10px;font:500 14px var(--font)}
+.clock select option{color:#000}
+.jump{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.jump button{padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.1);font-size:14px;font-weight:500}
+.jump button:hover,.jump button[aria-current=true]{background:rgba(255,255,255,.24)}
+.stage{display:flex;gap:44px;padding:28px 40px 56px;overflow-x:auto;align-items:flex-start}
+.device{flex:none;width:390px}
+.device .tag{color:#9fc9b5;font-size:14px;font-weight:600;margin:0 0 10px 6px}
+body.proto .stage{justify-content:center;overflow:visible;padding:14px 12px 14px}
+body.proto .device{display:none}
+body.proto .device.active{display:block}
+body.proto .device .tag{display:none}
+
+/* ---------- screen shell ---------- */
+.screen{position:relative;width:390px;height:845px;border-radius:38px;overflow:hidden;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#F7FAF8 0%,#EEF5F1 55%,#E6F1EB 100%);box-shadow:0 30px 60px rgba(0,0,0,.35)}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);pointer-events:none}
+.b1{width:280px;height:280px;right:-120px;top:-80px;background:#0E9F6E;opacity:.2}
+.b2{width:250px;height:250px;left:-110px;top:300px;background:#7DDDB0;opacity:.32}
+.b3{width:300px;height:300px;left:110px;bottom:-110px;background:#19B58C;opacity:.2}
+.screen>*:not(.blob):not(.scrim){position:relative;z-index:1}
+.status{height:38px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:5px 24px 0;font:600 13px var(--latin)}
+.status .ic{display:flex;gap:6px;align-items:center}
+.gesture{height:25px;flex:none;display:flex;align-items:center;justify-content:center}
+.gesture i{width:105px;height:4px;border-radius:2px;background:var(--ink);display:block}
+.glass{background:var(--glass);backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);border:1px solid var(--line);box-shadow:var(--shadow)}
+.glass.flat{box-shadow:none}
+.topbar{flex:none;background:rgba(247,250,248,.97);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 20px 10px}
+.title{font-size:27px;font-weight:700;line-height:1.3}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 18px;border-radius:18px;font-weight:700;font-size:16px;text-align:center;transition:transform .12s}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:#086747;color:#fff;box-shadow:0 5px 14px rgba(8,103,71,.25)}
+.btn.soft{background:#fff;border:1px solid var(--line);color:#064f39}
+.btn.danger{background:var(--red);color:#fff}
+.btn.sm{min-height:48px;border-radius:14px;font-size:15px;padding:0 14px}
+.btn .i{font-size:20px}
+.iconbtn{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:21px}
+.scanbtn{display:flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-radius:24px;background:#fff;border:1px solid var(--line);color:#064f39;font-weight:700;font-size:15px}
+.scanbtn .i{font-size:20px}
+
+/* ---------- tab bar ---------- */
+.tabwrap{padding:0 12px 8px;flex:none}
+.tabs{display:flex;gap:4px;padding:6px;border-radius:28px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:22px;font-size:14px;font-weight:700;color:var(--mut);min-height:56px;justify-content:center}
+.tab .i{font-size:22px}
+.tab[aria-current=page]{background:#086747;color:#fff}
+
+/* ---------- HOME ---------- */
+.greet{padding:6px 22px 8px}
+.greet small{display:block;font-size:14px;color:var(--mut)}
+.greet h1{font:700 30px/1.2 var(--latin)}
+.home-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:4px 16px 30px}
+.home-body>div:first-child{flex:1;min-height:0;display:flex;flex-direction:column}
+.square{width:358px;flex:1 1 auto;min-height:262px;max-height:358px;border-radius:40px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;overflow:hidden;cursor:pointer}
+.square .glow{position:absolute;width:210px;height:210px;border-radius:50%;background:#14A878;opacity:.28;filter:blur(40px);left:74px;top:36px}
+.square>*{position:relative}
+.square .glow{position:absolute}
+.halo{flex:none;width:136px;height:136px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid var(--line);box-shadow:0 8px 22px rgba(8,100,70,.2)}
+.mic{width:108px;height:108px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:48px;background:linear-gradient(180deg,#12A377,#066246);transition:transform .15s}
+.square:hover .mic{transform:scale(1.03)}
+.square h2{font-size:26px;font-weight:700;line-height:1.35}
+.square p{font-size:17px;color:var(--mut)}
+.typebtn{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 20px 0 18px;border-radius:24px;font-weight:700;font-size:16px;color:var(--green);background:#fff;border:1px solid var(--line)}
+.typebtn .i{font-size:22px}
+.dose{margin-top:12px;border-radius:26px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.dose.over{border:1.5px solid #D9A39F;background:rgba(255,246,244,.95)}
+.dose-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{white-space:nowrap;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:12px;background:var(--amber-bg);color:var(--amber);font-weight:700;font-size:16px}
+.chip .i{font-size:16px}
+.dose .state{font-weight:700;font-size:16px;color:var(--amber)}
+.dose.over .state{color:var(--red)}
+.dose .names{font:600 16px/1.4 var(--latin)}
+.okline{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--green)}
+.okline .i{font-size:20px}
+.nextline{font-size:15px;color:var(--mut)}
+.row2{display:flex;gap:10px}
+.row2 .btn{flex:1;padding:0 10px;white-space:nowrap}
+.sos{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border-radius:26px;background:#C62828;border:1px solid #8f1d17;color:#fff;font-weight:700;font-size:16px;box-shadow:0 8px 20px rgba(180,26,26,.28);user-select:none;-webkit-user-select:none;touch-action:none}
+.sos .i{font-size:22px}
+.sos .track{position:absolute;left:20px;right:20px;bottom:6px;height:4px;border-radius:2px;background:rgba(255,255,255,.35);overflow:hidden}
+.sos .track::after{content:"";display:block;height:100%;width:0;background:#fff;transition:width .2s}
+.sos.holding .track::after{width:100%;transition:width 3s linear}
+
+/* ---------- LIVE / INTERRUPTED ---------- */
+.stateCard{margin:8px 16px 0;border-radius:30px;padding:16px 14px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer}
+.orb{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid var(--line)}
+.orb>div{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#12A377,#066246);color:#fff;font-size:34px}
+.orb.off>div{background:#A9BDB2}
+.wave{display:flex;gap:5px;align-items:center;height:44px}
+.wave b{width:6px;border-radius:3px;background:#fff;height:12px;animation:eq 1s ease-in-out infinite}
+.wave b:nth-child(2){animation-delay:-.2s}.wave b:nth-child(3){animation-delay:-.45s}.wave b:nth-child(4){animation-delay:-.7s}.wave b:nth-child(5){animation-delay:-.1s}
+@keyframes eq{0%,100%{height:12px}50%{height:40px}}
+@media (prefers-reduced-motion:reduce){.wave b{animation:none;height:26px}*{transition:none!important}}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:17px;background:#EAF3EE;font-weight:700;font-size:16px;color:#064f39}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#217653}
+.pill.off::before{background:#8da398}
+.hint{font-size:14px;color:var(--mut)}
+.section-h{font-size:16px;font-weight:700;color:var(--mut);padding:14px 22px 8px}
+.chat{flex:1;overflow:auto;padding:0 16px 8px;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+.msg{max-width:88%;padding:10px 14px 12px;border-radius:20px;font-size:17px;line-height:1.55}
+.msg small{display:block;font-size:13px;font-weight:700;color:var(--green);margin-bottom:2px}
+.msg.s{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:8px}
+.msg.u{align-self:flex-end;background:#DDF2E6;border:1px solid #c6e4d3;border-bottom-right-radius:8px}
+.msg .btn{margin-top:10px;width:100%}
+.bottom{padding:8px 20px 6px;display:flex;flex-direction:column;gap:8px;flex:none}
+.sw{display:flex;align-items:center;justify-content:space-between;font-size:16px;color:var(--mut);padding:0 2px;min-height:44px}
+.switch{width:52px;height:30px;border-radius:15px;background:#086747;position:relative;transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:25px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:left .2s}
+.switch[aria-checked=false]{background:#9db1a7}
+.switch[aria-checked=false]::after{left:3px}
+.warn{margin:10px 16px 0;padding:12px;border-radius:18px;background:#FFF4E2;border:1px solid #EDD7B4;display:flex;gap:10px;color:var(--amber)}
+.warn b{display:block;font-size:16px}
+.warn span{font-size:14px}
+.warn .i{font-size:20px;margin-top:2px;flex:none}
+
+/* ---------- scroll screens ---------- */
+.scroll{flex:1;overflow:auto;padding:12px 16px 14px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.scroll::-webkit-scrollbar,.chat::-webkit-scrollbar{display:none}
+.card{border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.card h3{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:#064f39}
+.card h3 .i{font-size:18px}
+.card p{font-size:15px;line-height:1.6;color:var(--mut)}
+.acct{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.acct b{display:block;font:700 17px var(--latin)}
+.acct span{font-size:14px;color:var(--mut);font-family:var(--latin)}
+.mini{min-height:44px;padding:0 14px;border-radius:14px;background:#fff;border:1.5px solid #086747;color:#064f39;font-weight:700;font-size:15px}
+.select{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 14px;border-radius:16px;background:#fff;border:1px solid var(--line);font-weight:700;font-size:17px;color:#064f39;width:100%}
+.select .i{font-size:20px;color:var(--green)}
+.opts{display:none;flex-direction:column;border-radius:16px;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.opts.open{display:flex}
+.opts button{min-height:48px;padding:0 14px;font-size:16px;font-weight:500;border-top:1px solid #eef3f0;display:flex;justify-content:space-between;align-items:center}
+.opts button:first-child{border-top:0}
+.opts button[aria-selected=true]{font-weight:700;color:var(--green)}
+.opts button[aria-disabled=true]{color:#6f8279}
+.opts small{font-size:13px;font-weight:500}
+.perm{display:flex;flex-direction:column;gap:8px}
+.permrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;min-height:40px}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:700;padding:4px 10px;border-radius:10px}
+.badge.ok{background:#DDF2E6;color:#064f39}
+.badge.no{background:#FFE9C8;color:#7a4a08}
+.badge .i{font-size:15px}
+.linkrow{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 14px;border-radius:16px;background:#fff;border:1px solid var(--line);font-size:15px;width:100%}
+.linkrow .i{font-size:18px;color:var(--mut)}
+
+/* ---------- MEDICINES ---------- */
+.sec{font-size:17px;font-weight:700;padding:6px 6px 0;display:flex;align-items:center;justify-content:space-between}
+.sec small{font-size:14px;font-weight:500;color:var(--mut)}
+.urgent{border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:#FFF1EF;border:1.5px solid #E3A8A3}
+.urgent.done{background:#EEF8F2;border-color:#b9dcc9}
+.urgent-h{display:flex;gap:10px;align-items:flex-start}
+.urgent-h .i{font-size:24px;color:var(--red);margin-top:2px}
+.urgent.done .urgent-h .i{color:var(--green)}
+.urgent-h b{display:block;font-size:17px;line-height:1.4}
+.urgent-h span{font-size:15px;color:#7c2a25}
+.urgent.done .urgent-h span{color:var(--mut)}
+.alarm{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:22px}
+.alarm.due{border:1.5px solid #D5B27C;background:#FFF8EC}
+.alarm.over{border:1.5px solid #D9A39F;background:#FFF6F4}
+.alarm.due,.alarm.over{flex-wrap:wrap}
+.alarm.due>.btn,.alarm.over>.btn{flex:1 1 100%}
+.barlab .i{font-size:16px}
+.barlab.okl{justify-content:flex-start;align-items:center;gap:6px}
+.alarm .t{min-width:88px;text-align:center;font-weight:700;font-size:16px;padding:9px 6px;border-radius:14px;background:#fff;border:1px solid var(--line);color:var(--amber)}
+.alarm .m{flex:1;min-width:0}
+.alarm .m b{display:block;font:600 15px/1.45 var(--latin)}
+.alarm .m span{font-size:14px;font-weight:700;display:flex;align-items:center;gap:5px;margin-top:2px}
+.alarm .m span .i{font-size:15px}
+.st-due{color:var(--amber)}.st-over{color:var(--red)}.st-on{color:var(--green)}.st-off{color:#8a5a12}
+.edit{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:56px;min-height:48px;justify-content:center;border-radius:14px;font-size:13px;font-weight:700;color:#064f39;background:#fff;border:1px solid var(--line)}
+.edit .i{font-size:18px}
+.log{padding:14px 16px 2px;border-radius:24px}
+.ev{display:flex;gap:12px;padding:0 0 14px;position:relative}
+.ev:not(:last-child)::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:#cfe3d8}
+.ev .dot{width:32px;height:32px;border-radius:50%;background:#086747;color:#fff;display:grid;place-items:center;font-size:17px;flex:none}
+.ev b{display:block;font:600 15px/1.45 var(--latin)}
+.ev span{font-size:14px;color:var(--mut)}
+.stock{border-radius:24px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.stock-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.stock-h b{font:700 17px var(--latin)}
+.stock-h span{font-size:14px;color:var(--mut)}
+.bar{height:10px;border-radius:5px;background:#dde9e2;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;transition:width .4s}
+.barlab{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}
+.scannote{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);padding:2px 6px 0}
+.scannote .i{font-size:16px;color:var(--green)}
+
+/* ---------- PEOPLE ---------- */
+.person{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:24px}
+.pav{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#DDF2E6;color:#064f39;font:700 19px var(--latin);flex:none}
+.person .m{flex:1;min-width:0}
+.person .m b{display:block;font:700 17px var(--latin)}
+.person .m span{font-size:14px;color:var(--mut)}
+.tag-em{display:inline-block;font-size:13px;font-weight:700;color:#8f1d17;background:#FFE3E0;border-radius:8px;padding:1px 8px;margin-left:6px}
+.callbtn{display:flex;align-items:center;gap:6px;min-height:52px;padding:0 16px;border-radius:18px;background:#086747;color:#fff;font-weight:700;font-size:16px}
+.callbtn .i{font-size:20px}
+
+/* ---------- overlays ---------- */
+.scrim{position:absolute;inset:0;z-index:30;background:rgba(15,42,33,.45);display:none;align-items:flex-end;padding:12px}
+.scrim.open{display:flex}
+.sheet{width:100%;max-height:92%;overflow:auto;border-radius:28px;padding:20px 18px 18px;display:flex;flex-direction:column;gap:12px;background:#fff;border:1px solid var(--line);box-shadow:0 -10px 40px rgba(0,0,0,.2);scrollbar-width:none}
+.sheet h3{font-size:20px;font-weight:700;line-height:1.4}
+.sheet p{font-size:15px;color:var(--mut);line-height:1.6}
+.sheet .err{color:var(--red);font-weight:700;font-size:14px;min-height:20px}
+.pin{display:flex;gap:10px}
+.pin input{width:100%;height:56px;border-radius:16px;border:1px solid #b5cbc0;background:#fff;text-align:center;font:700 24px var(--latin)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:700;color:var(--mut)}
+.field input,.field select{min-height:48px;border-radius:14px;border:1px solid #b5cbc0;background:#fff;padding:0 12px;font:500 16px var(--latin);color:var(--ink)}
+.ocr-row{border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#F9FBFA}
+.ocr-row.low{border-color:#E0B36A;background:#FFF9EE}
+.ocr-top{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.chk{width:30px;height:30px;border-radius:9px;border:2px solid #7d9488;display:grid;place-items:center;color:#fff;flex:none;font-size:18px}
+.chk[aria-pressed=true]{background:#086747;border-color:#086747}
+.chk .i{opacity:0}.chk[aria-pressed=true] .i{opacity:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stepper{display:flex;align-items:center;justify-content:center;gap:16px}
+.stepper button{width:60px;height:60px;border-radius:20px;background:#fff;border:1.5px solid #086747;color:#086747;font:700 30px var(--latin);display:grid;place-items:center}
+.stepper output{font:700 40px var(--latin);min-width:90px;text-align:center}
+.bignum{display:flex;gap:8px}
+.bignum button{flex:1;min-height:48px;border-radius:14px;background:#fff;border:1px solid var(--line);font-weight:700;color:#064f39}
+.countbar{height:8px;border-radius:4px;background:#ffd9d5;overflow:hidden}
+.countbar i{display:block;height:100%;width:0;background:#fff0;background:#C62828;transition:width 5s linear}
+.countbar.run i{width:100%}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:#0f2a21;color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600;z-index:100;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M9 12h6"/><path d="M12 9v6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></symbol>
+    <symbol id="i-pkg" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </defs>
+</svg>
+
+<div class="toolbar">
+  <b>Saathi · Glass</b>
+  <div class="seg" role="group" aria-label="View mode">
+    <button id="m-proto" aria-pressed="true">Prototype</button>
+    <button id="m-board" aria-pressed="false">Board</button>
+  </div>
+  <label class="clock">ডেমো সময়
+    <select id="clockSel" aria-label="ডেমো সময়">
+      <option value="08:02">সকাল ৮:০২ — ওষুধের সময়</option>
+      <option value="09:12">সকাল ৯:১২ — দেরি হয়েছে</option>
+      <option value="20:05">রাত ৮:০৫ — সন্ধ্যার ওষুধ</option>
+    </select>
+  </label>
+  <div class="jump" id="jump" aria-label="Jump to screen"></div>
+</div>
+
+<main class="stage" id="stage">
+
+  <!-- ================= HOME ================= -->
+  <section class="device" data-screen="home"><div class="tag">1 · হোম</div>
+  <div class="screen">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="status"></div>
+    <div class="greet"><small>শুভ সকাল · শনিবার, ১৯ ডিসেম্বর</small><h1>Zeeshan</h1></div>
+    <div class="home-body">
+      <div>
+        <div class="square glass" role="button" tabindex="0" aria-label="সাথীর সঙ্গে কথা বলুন" data-act="go" data-go="live">
+          <div class="glow"></div>
+          <div class="halo"><div class="mic"><svg class="i"><use href="#i-mic"/></svg></div></div>
+          <h2>সাথীর সঙ্গে কথা বলুন</h2>
+          <p>বলুন, কী দরকার।</p>
+          <button class="typebtn" data-act="go" data-go="interrupted" data-stop="1"><svg class="i"><use href="#i-keyboard"/></svg>লিখে জানান</button>
+        </div>
+        <div class="dose glass" id="homeDose"></div>
+      </div>
+      <button class="sos" id="sos" aria-label="সাহায্যের জন্য ৩ সেকেন্ড চেপে ধরুন"><svg class="i"><use href="#i-shield"/></svg><span id="sosLabel">সাহায্যের জন্য ৩ সেকেন্ড চেপে ধরুন</span><i class="track"></i></button>
+    </div>
+    <div class="tabwrap" data-tabs="0"></div>
+    <div class="gesture"><i></i></div>
+    <div class="scrim"></div>
+  </div></section>
+
+  <!-- ================= LIVE TALK ================= -->
+  <section class="device" data-screen="live"><div class="tag">2 · সরাসরি কথা (ট্যাব বার লুকানো)</div>
+  <div class="screen">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="status"></div>
+    <div class="head"><h1 class="title">সরাসরি কথা</h1></div>
+    <div class="stateCard glass" id="liveCard" role="button" tabindex="0" aria-label="থামাতে ট্যাপ করুন">
+      <div class="orb"><div id="liveIcon"></div></div>
+      <span class="pill" id="liveState">সাথী বলছে</span>
+      <span class="hint" id="liveHint">থামাতে ট্যাপ করুন</span>
+    </div>
+    <div class="section-h">কথোপকথন</div>
+    <div class="chat" id="liveChat">
+      <div class="msg s"><small>সাথী</small>নমস্কার! আমি আপনার সাথী বলছি। আজ আপনাকে কীভাবে সাহায্য করতে পারি?</div>
+    </div>
+    <div class="bottom">
+      <div class="sw"><span>বাইরের শব্দ কমানো</span><button class="switch" role="switch" aria-checked="true" aria-label="বাইরের শব্দ কমানো" id="noise"></button></div>
+      <button class="btn soft" data-act="go" data-go="home"><svg class="i"><use href="#i-stop"/></svg>কথা শেষ করুন</button>
+    </div>
+    <div class="gesture"><i></i></div>
+  </div></section>
+
+  <!-- ================= INTERRUPTED ================= -->
+  <section class="device" data-screen="interrupted"><div class="tag">3 · সংযোগ বিচ্ছিন্ন</div>
+  <div class="screen">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="status"></div>
+    <div class="head"><h1 class="title">সরাসরি কথা</h1><button class="iconbtn glass flat" aria-label="বন্ধ করুন" data-act="go" data-go="home"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="stateCard glass" style="cursor:default;padding:12px 14px">
+      <div class="orb off" style="width:78px;height:78px"><div style="width:58px;height:58px;font-size:28px"><svg class="i"><use href="#i-mic"/></svg></div></div>
+      <span class="pill off">কথা থেমে গেছে</span>
+    </div>
+    <div class="warn"><svg class="i"><use href="#i-alert"/></svg><div><b>সংযোগ বিচ্ছিন্ন হয়েছে</b><span>আবার চেষ্টা করুন, অথবা লিখে জানান।</span></div></div>
+    <div class="section-h">কথোপকথন</div>
+    <div class="chat">
+      <div class="msg u"><small>আপনি</small>শেষ করো, YouTube-এ রবীন্দ্রসংগীত চালাও। আমি দেখে নেব।</div>
+      <div class="msg s"><small>সাথী</small>আমার এই সুবিধা নেই যে আমি আপনার জন্য YouTube চালাতে পারি। তবে আপনি চাইলে আমি আপনার ছেলে অর্জুনকে কল করে দিতে পারি।
+        <button class="btn primary" data-act="toast" data-msg="অর্জুনকে কল করা হচ্ছে…"><svg class="i"><use href="#i-phone"/></svg>অর্জুনকে কল করুন</button></div>
+    </div>
+    <div class="bottom">
+      <button class="btn primary" data-act="go" data-go="live"><svg class="i"><use href="#i-retry"/></svg>আবার শুরু করুন</button>
+      <button class="btn soft"><svg class="i"><use href="#i-keyboard"/></svg>লিখে জানান</button>
+    </div>
+    <div class="gesture"><i></i></div>
+  </div></section>
+
+  <!-- ================= MEDICINES ================= -->
+  <section class="device" data-screen="meds"><div class="tag">4 · ওষুধ (নতুন ট্যাব)</div>
+  <div class="screen">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="topbar"><div class="status"></div>
+      <div class="head"><h1 class="title">ওষুধ</h1><button class="scanbtn" data-act="scan" aria-label="প্রেসক্রিপশন স্ক্যান করুন"><svg class="i"><use href="#i-scan"/></svg>স্ক্যান</button></div></div>
+    <div class="scroll" id="medsScroll">
+      <div id="urgent" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div class="sec">আসন্ন অ্যালার্ম <small id="alarmCount"></small></div>
+      <div id="alarms" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div class="sec">আপনি যা খেয়েছেন</div>
+      <div class="log glass" id="log"></div>
+      <div class="sec">স্টক <small>৩০ দিনের হিসাবে</small></div>
+      <div id="stock" style="display:flex;flex-direction:column;gap:10px"></div>
+      <div class="scannote"><svg class="i"><use href="#i-check"/></svg>সর্বশেষ স্ক্যান ১৮ ডিসেম্বর · ২টি ওষুধ যোগ হয়েছে</div>
+    </div>
+    <div class="tabwrap" data-tabs="1"></div>
+    <div class="gesture"><i></i></div>
+    <div class="scrim"></div>
+  </div></section>
+
+  <!-- ================= PEOPLE ================= -->
+  <section class="device" data-screen="people"><div class="tag">5 · মানুষজন (নতুন ট্যাব)</div>
+  <div class="screen">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="topbar"><div class="status"></div><div class="head"><h1 class="title">মানুষজন</h1></div></div>
+    <div class="scroll">
+      <div class="sec">আপনার মানুষজন</div>
+      <div class="person glass"><div class="pav">A</div><div class="m"><b>Arjun<span class="tag-em">জরুরি</span></b><span>ছেলে</span></div><button class="callbtn" data-act="toast" data-msg="অর্জুনকে কল করা হচ্ছে…"><svg class="i"><use href="#i-phone"/></svg>কল</button></div>
+      <div class="person glass"><div class="pav">S</div><div class="m"><b>Sunita</b><span>পরিবার</span></div><button class="callbtn" data-act="toast" data-msg="সুনীতাকে কল করা হচ্ছে…"><svg class="i"><use href="#i-phone"/></svg>কল</button></div>
+      <div class="person glass"><div class="pav">R</div><div class="m"><b>Rahul</b><span>পরিবার</span></div><button class="callbtn" data-act="toast" data-msg="রাহুলকে কল করা হচ্ছে…"><svg class="i"><use href="#i-phone"/></svg>কল</button></div>
+      <button class="btn soft" data-act="toast" data-msg="নতুন মানুষ যোগ করার পাতা এখনো বানানো হয়নি"><svg class="i"><use href="#i-plus"/></svg>নতুন মানুষ যোগ করুন</button>
+      <div class="sec">ডাক্তার দেখান</div>
+      <div class="card glass">
+        <h3><svg class="i"><use href="#i-heart"/></svg>আপনার ডাক্তার</h3>
+        <p>ডাক্তারকে ফোন করুন, অথবা দেখানোর দিন যোগ করুন।</p>
+        <div class="row2"><button class="btn primary sm" data-act="toast" data-msg="ডাক্তারকে কল করা হচ্ছে…"><svg class="i"><use href="#i-phone"/></svg>কল করুন</button><button class="btn soft sm" data-act="toast" data-msg="দিন যোগ করার পাতা এখনো বানানো হয়নি"><svg class="i"><use href="#i-plus"/></svg>দিন যোগ করুন</button></div>
+      </div>
+    </div>
+    <div class="tabwrap" data-tabs="2"></div>
+    <div class="gesture"><i></i></div>
+  </div></section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section class="device" data-screen="settings"><div class="tag">6 · সেটিংস</div>
+  <div class="screen">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="topbar"><div class="status"></div><div class="head"><h1 class="title">সেটিংস</h1></div></div>
+    <div class="scroll">
+      <div class="card glass">
+        <h3><svg class="i"><use href="#i-user"/></svg>অ্যাকাউন্ট</h3>
+        <div class="acct"><div><b>Md Zeeshan</b><span>name@example.com</span></div><button class="mini" data-act="signout-open">সাইন আউট</button></div>
+      </div>
+      <div class="card glass">
+        <h3><svg class="i"><use href="#i-globe"/></svg>ভাষা</h3>
+        <button class="select" id="langBtn" data-act="lang-toggle" aria-expanded="false"><span>বাংলা</span><svg class="i"><use href="#i-down"/></svg></button>
+        <div class="opts" id="langOpts" role="listbox">
+          <button role="option" aria-selected="true" data-act="lang-pick">বাংলা<svg class="i" style="font-size:18px"><use href="#i-check"/></svg></button>
+          <button role="option" aria-selected="false" aria-disabled="true" data-act="lang-pick">हिन्दी<small>শীঘ্রই আসছে</small></button>
+          <button role="option" aria-selected="false" aria-disabled="true" data-act="lang-pick">English<small>শীঘ্রই আসছে</small></button>
+        </div>
+      </div>
+      <div class="card glass">
+        <h3><svg class="i"><use href="#i-bell"/></svg>রিমাইন্ডার</h3>
+        <p>অ্যাপ বন্ধ থাকলেও ওষুধের অ্যালার্ম বাজবে। Xiaomi, Realme, Vivo ও Oppo ফোনে সাথীর ব্যাটারি ব্যবহার “No restrictions” করে দিন।</p>
+        <div class="perm" id="perm"></div>
+        <button class="btn primary" data-act="perm-fix" id="permBtn"><svg class="i"><use href="#i-bell"/></svg>এখনই অ্যালার্ম সেট করুন</button>
+      </div>
+      <div class="card glass">
+        <h3><svg class="i"><use href="#i-lock"/></svg>পরিবারের সদস্যের জন্য</h3>
+        <button class="linkrow" data-act="pin-open">সার্ভার সেটআপ — পরিবারের পিন লাগবে<svg class="i"><use href="#i-right"/></svg></button>
+      </div>
+    </div>
+    <div class="tabwrap" data-tabs="3"></div>
+    <div class="gesture"><i></i></div>
+    <div class="scrim"></div>
+  </div></section>
+
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ============ helpers ============ */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+const ico = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const pad = n => String(n).padStart(2,'0');
+const mins = t => { const [h,m]=t.split(':').map(Number); return h*60+m; };
+function tfmt(t){ const [h,m]=t.split(':').map(Number);
+  const p = h<4?'রাত': h<12?'সকাল': h<16?'দুপুর': h<18?'বিকাল': h<20?'সন্ধ্যা':'রাত';
+  return `${p} ${bn(h%12||12)}:${bn(pad(m))}`; }
+const dur = m => { const h=Math.floor(m/60), r=m%60; return [h?`${bn(h)} ঘণ্টা`:'', r?`${bn(r)} মিনিট`:''].filter(Boolean).join(' '); };
+const NB = s => s.replace(/ (mg)/g, '\u00A0$1');
+let toastT; const toast = m => { const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2400); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ============ data (what the OCR scan gave us) ============ */
+let NOW = '08:02';
+const meds = [
+  { id:'amlo', name:'Amlodipine', dose:'5 mg',   times:['08:00'],         perDose:1, stock:18 },
+  { id:'metf', name:'Metformin',  dose:'500 mg', times:['08:00','20:00'], perDose:1, stock:6  },
+];
+const state = {
+  taken:{}, alarmOn:{'08:00':true,'20:00':true}, ordered:{}, snoozed:false,
+  perm:{ alarm:true, battery:false },
+  log:[ { when:'গতকাল', time:'20:12', items:['Metformin 500 mg'] }, { when:'গতকাল', time:'08:04', items:['Amlodipine 5 mg','Metformin 500 mg'] } ]
+};
+const label = m => NB(`${m.name} ${m.dose}`);
+const perDay = m => m.times.length * m.perDose;
+const daysLeft = m => Math.floor(m.stock / perDay(m));
+const allTimes = () => [...new Set(meds.flatMap(m => m.times))].sort();
+const alarmsAt = t => ({ time:t, meds: meds.filter(m => m.times.includes(t)) });
+function status(t){ if (state.taken[t]) return 'done'; const d = mins(NOW) - mins(t); return d < -15 ? 'upcoming' : d <= 60 ? 'due' : 'over'; }
+const LOW = 7;
+
+function take(t){
+  const a = alarmsAt(t);
+  a.meds.forEach(m => m.stock = Math.max(0, m.stock - m.perDose));
+  state.taken[t] = true; state.snoozed = false;
+  state.log.unshift({ when:'আজ', time: NOW, items: a.meds.map(m => `${m.name} ${m.dose}`) });
+  render(); toast('খাওয়া হয়েছে — লিখে রাখা হলো');
+}
+
+/* ============ status bars + tab bars ============ */
+const SB_ICONS = `<svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M1 11h2V8H1zM5 11h2V6H5zM9 11h2V3H9zM13 11h2V0h-2z" fill="currentColor"/></svg>
+<svg width="16" height="12" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 6a15 15 0 0 1 20 0"/><path d="M6 10.5a9 9 0 0 1 12 0"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></svg>
+<svg width="22" height="12" viewBox="0 0 26 14" aria-hidden="true"><rect x="1" y="1" width="21" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="3.5" y="3.5" width="14" height="7" rx="1.5" fill="currentColor"/><rect x="23" y="5" width="2" height="4" rx="1" fill="currentColor"/></svg>`;
+$$('.status').forEach(s => s.innerHTML = `<span class="clk"></span><span class="ic">${SB_ICONS}</span>`);
+const setClk = () => { const [h,m]=NOW.split(':').map(Number); $$('.clk').forEach(c => c.textContent = `${h%12||12}:${pad(m)}`); };
+const TABS = [['home','হোম','home'],['meds','ওষুধ','pill'],['people','মানুষজন','users'],['settings','সেটিংস','settings']];
+$$('[data-tabs]').forEach(w => {
+  const on = +w.dataset.tabs;
+  w.innerHTML = `<nav class="tabs glass" aria-label="প্রধান মেনু">${TABS.map(([id,t,i],k)=>`<button class="tab" ${k===on?'aria-current="page"':''} data-act="go" data-go="${id}">${ico(i)}${t}</button>`).join('')}</nav>`;
+});
+
+/* ============ sheets ============ */
+const curScreen = () => $('.device:not([style*="display: none"]).active .screen') || $('.screen');
+function sheetHost(id){ return $(`.device[data-screen="${id}"] .scrim`); }
+function openSheet(id, html){ const h = sheetHost(id); h.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; h.classList.add('open'); const f = $('input,button',h); }
+function closeSheets(){ $$('.scrim').forEach(s => { s.classList.remove('open'); s.innerHTML=''; }); }
+document.addEventListener('click', e => { if (e.target.classList.contains('scrim')) closeSheets(); });
+
+/* ============ render: Home ============ */
+function renderHome(){
+  const el = $('#homeDose'); el.classList.remove('over');
+  const open = allTimes().filter(t => !state.taken[t]);
+  const cur = open.find(t => status(t)==='over') || open.find(t => status(t)==='due');
+  if (cur){
+    const a = alarmsAt(cur), over = status(cur)==='over';
+    const late = mins(NOW) - mins(cur);
+    if (over) el.classList.add('over');
+    el.innerHTML = `
+      <div class="dose-top"><div class="chip">${ico('clock')}${tfmt(cur)}</div>
+        <div class="state">${over ? `দেরি হয়েছে · ${dur(late)}` : state.snoozed ? '১০ মিনিট পরে মনে করানো হবে' : 'এখন খাওয়ার সময়'}</div></div>
+      <div class="names">${a.meds.map(label).join(', ')}</div>
+      <div class="row2"><button class="btn primary" data-act="take" data-t="${cur}">${ico('check')}খেয়েছি</button>
+        <button class="btn soft" data-act="snooze">${ico('clock')}পরে</button></div>`;
+  } else {
+    const n = open[0], a = n && alarmsAt(n);
+    el.innerHTML = `
+      <div class="okline">${ico('check')}সব ওষুধ খাওয়া হয়েছে</div>
+      ${a ? `<div class="nextline">পরের ওষুধ ${tfmt(n)} · ${a.meds.map(label).join(', ')}</div>` : ''}`;
+  }
+}
+
+/* ============ render: Medicines ============ */
+function renderMeds(){
+  // 1. urgent low-stock cards, first thing under the header
+  const low = meds.filter(m => daysLeft(m) <= LOW);
+  $('#urgent').innerHTML = low.map(m => {
+    const d = daysLeft(m), ord = state.ordered[m.id];
+    if (ord) return `<div class="urgent done"><div class="urgent-h">${ico('check')}<div><b>${label(m)} — অর্ডার করা হয়েছে</b><span>ডেলিভারির অপেক্ষায়। ওষুধ হাতে পেলে নিচের বোতাম চাপুন।</span></div></div>
+      <button class="btn primary" data-act="received" data-id="${m.id}">${ico('pkg')}ওষুধ পৌঁছে গেছে</button></div>`;
+    return `<div class="urgent"><div class="urgent-h">${ico('alert')}<div><b>${label(m)} প্রায় শেষ</b><span>আর ${bn(d)} দিনের ওষুধ আছে (${bn(m.stock)}টি ট্যাবলেট)</span></div></div>
+      <div class="row2"><button class="btn primary" data-act="order-open" data-id="${m.id}">${ico('cart')}অর্ডার করুন</button>
+      <button class="btn soft" data-act="stock-open" data-id="${m.id}">স্টক বদলান</button></div></div>`;
+  }).join('');
+
+  // 2. alarms (no bare toggle: status label + explicit edit button)
+  const open = allTimes().filter(t => !state.taken[t]);
+  $('#alarmCount').textContent = open.length ? `${bn(open.length)}টি বাকি` : 'সব শেষ';
+  $('#alarms').innerHTML = open.length ? open.map(t => {
+    const a = alarmsAt(t), st = status(t), on = state.alarmOn[t];
+    const lab = st==='due' ? `<span class="st-due">${ico('clock')}এখন খাওয়ার সময়</span>`
+              : st==='over' ? `<span class="st-over">${ico('alert')}দেরি হয়েছে</span>`
+              : on ? `<span class="st-on">${ico('bell')}অ্যালার্ম চালু</span>` : `<span class="st-off">${ico('bell-off')}অ্যালার্ম বন্ধ</span>`;
+    const act = (st==='due'||st==='over') ? `<button class="btn primary sm" data-act="take" data-t="${t}">${ico('check')}খেয়েছি</button>`
+              : `<button class="edit" data-act="alarm-edit" data-t="${t}" aria-label="${tfmt(t)} অ্যালার্ম বদলান">${ico('settings')}বদলান</button>`;
+    return `<div class="alarm glass ${st==='due'?'due':st==='over'?'over':''}"><div class="t">${tfmt(t)}</div>
+      <div class="m"><b>${a.meds.map(label).join(', ')}</b>${lab}</div>${act}</div>`;
+  }).join('') : `<div class="alarm glass"><div class="m"><b style="font-family:var(--font)">আজকের সব ওষুধ খাওয়া হয়েছে</b></div></div>`;
+
+  // 3. what has been taken — one drug per line, no orphan "mg"
+  $('#log').innerHTML = state.log.map(e => `
+    <div class="ev"><div class="dot">${ico('check')}</div>
+      <div>${e.items.map(i => `<b>${NB(i)}</b>`).join('')}<span>${e.when} · ${tfmt(e.time)}</span></div></div>`).join('');
+
+  // 4. stock (bar normalised to 30 days)
+  $('#stock').innerHTML = meds.map(m => {
+    const d = daysLeft(m), pct = Math.min(100, d/30*100);
+    const col = d <= 3 ? '#C62828' : d <= LOW ? '#D08A1E' : '#0E9F6E';
+    return `<div class="stock glass">
+      <div class="stock-h"><b>${label(m)}</b><span>${bn(m.stock)}টি ট্যাবলেট</span></div>
+      <div class="bar" role="img" aria-label="${bn(d)} দিনের ওষুধ, ৩০ দিনের মধ্যে"><i style="width:${pct}%;background:${col}"></i></div>
+      <div class="barlab"><span>${bn(Math.min(d,30))} / ৩০ দিন</span><span>দিনে ${bn(perDay(m))}টি</span></div>
+      ${d > LOW ? `<div class="barlab okl" style="color:#064f39;font-weight:700">${ico('check')}এখন অর্ডার দরকার নেই</div>` : ''}
+      <button class="btn soft sm" data-act="stock-open" data-id="${m.id}">স্টক বদলান</button>
+    </div>`;
+  }).join('');
+}
+
+/* ============ render: Settings ============ */
+function renderPerm(){
+  const row = (t, ok) => `<div class="permrow"><span>${t}</span>${ok ? `<span class="badge ok">${ico('check')}ঠিক আছে</span>` : `<span class="badge no">${ico('alert')}এখনো ঠিক করা হয়নি</span>`}</div>`;
+  $('#perm').innerHTML = row('অ্যালার্মের অনুমতি', state.perm.alarm) + row('ব্যাটারি সীমা (No restrictions)', state.perm.battery);
+  const all = state.perm.alarm && state.perm.battery;
+  $('#permBtn').innerHTML = all ? `${ico('check')}সব ঠিক আছে — আবার পরীক্ষা করুন` : `${ico('bell')}এখনই অ্যালার্ম সেট করুন`;
+  $('#permBtn').className = 'btn ' + (all ? 'soft' : 'primary');
+}
+function render(){ renderHome(); renderMeds(); renderPerm(); setClk(); }
+
+/* ============ navigation ============ */
+const NAMES = { home:'হোম', live:'সরাসরি কথা', interrupted:'সংযোগ বিচ্ছিন্ন', meds:'ওষুধ', people:'মানুষজন', settings:'সেটিংস' };
+$('#jump').innerHTML = Object.entries(NAMES).map(([k,v])=>`<button data-act="go" data-go="${k}" data-jump="${k}">${v}</button>`).join('');
+let current = 'home';
+function go(id, fromHash){
+  const dev = $(`.device[data-screen="${id}"]`); if (!dev) return;
+  closeSheets(); $('#langOpts')?.classList.remove('open'); $('#langBtn')?.setAttribute('aria-expanded', false);
+  current = id;
+  $$('.device').forEach(d => d.classList.toggle('active', d === dev));
+  $$('#jump button').forEach(b => b.toggleAttribute('aria-current', b.dataset.jump === id));
+  if (!fromHash) history.replaceState(null, '', '#' + id);
+  if (!document.body.classList.contains('proto')) dev.scrollIntoView({ behavior:'smooth', inline:'center', block:'nearest' });
+  else $$('.scroll,.chat').forEach(s => { if (dev.contains(s)) s.scrollTop = 0; });
+  fit();
+}
+function fit(){ const st=$('#stage'), tb=$('.toolbar').offsetHeight; const proto = document.body.classList.contains('proto');
+  st.style.zoom = proto ? Math.max(.45, Math.min(1, (innerHeight - tb - 28) / 845, (innerWidth - 24) / 390)).toFixed(3) : '.9';
+  if (proto) scrollTo(0, 0); }
+function mode(p){ document.body.classList.toggle('proto', p); $('#m-board').setAttribute('aria-pressed', !p); $('#m-proto').setAttribute('aria-pressed', p); go(current, true); }
+$('#m-board').onclick = () => mode(false); $('#m-proto').onclick = () => mode(true);
+addEventListener('resize', fit);
+addEventListener('hashchange', () => go(location.hash.slice(1) || 'home', true));
+$('#clockSel').addEventListener('change', e => { NOW = e.target.value; state.snoozed = false; render(); });
+
+/* ============ actions ============ */
+const WHEN = { m:['08:00'], n:['21:00'], mn:['08:00','21:00'] };
+let scanTry = 0, stepVal = 0;
+const sheetBtns = (a,b) => `<div class="row2">${a}${b||''}</div>`;
+const ACT = {
+  go: d => go(d.go),
+  toast: d => toast(d.msg),
+  take: d => take(d.t),
+  snooze: () => { state.snoozed = true; render(); toast('১০ মিনিট পরে আবার মনে করানো হবে'); },
+  close: () => closeSheets(),
+
+  /* alarms */
+  'alarm-edit': d => { const on = state.alarmOn[d.t], a = alarmsAt(d.t);
+    openSheet('meds', `<h3>${tfmt(d.t)} এর অ্যালার্ম</h3><p>${a.meds.map(label).join(', ')}</p>
+      <div class="badge ${on?'ok':'no'}" style="align-self:flex-start">${ico(on?'bell':'bell-off')}${on?'এখন চালু আছে':'এখন বন্ধ আছে'}</div>
+      ${on ? `<p><b>বন্ধ করলে</b> এই সময়ে ওষুধের কথা মনে করানো হবে না। আপনি কি নিশ্চিত?</p>
+        ${sheetBtns(`<button class="btn soft" data-act="close">চালু রাখুন</button>`, `<button class="btn danger" data-act="alarm-set" data-t="${d.t}" data-v="0">বন্ধ করুন</button>`)}`
+          : sheetBtns(`<button class="btn soft" data-act="close">বাতিল</button>`, `<button class="btn primary" data-act="alarm-set" data-t="${d.t}" data-v="1">চালু করুন</button>`)}`); },
+  'alarm-set': d => { state.alarmOn[d.t] = d.v==='1'; closeSheets(); render(); toast(d.v==='1' ? 'অ্যালার্ম চালু হয়েছে' : 'অ্যালার্ম বন্ধ করা হয়েছে'); },
+
+  /* order + stock */
+  'order-open': d => { const m = meds.find(x=>x.id===d.id), q = perDay(m)*30;
+    openSheet('meds', `<h3>অর্ডার নিশ্চিত করুন</h3><p><b>${label(m)}</b><br>৩০ দিনের জন্য ${bn(q)}টি ট্যাবলেট</p>
+      <p>অর্ডার করলে এটি “ডেলিভারির অপেক্ষায়” অবস্থায় থাকবে। ওষুধ হাতে পেলে স্টক নিজে থেকে বাড়বে না — আপনি “পৌঁছে গেছে” চাপবেন।</p>
+      ${sheetBtns(`<button class="btn soft" data-act="close">বাতিল</button>`, `<button class="btn primary" data-act="order-ok" data-id="${m.id}">${ico('cart')}অর্ডার করুন</button>`)}`); },
+  'order-ok': d => { state.ordered[d.id] = true; closeSheets(); render(); toast('অর্ডার করা হয়েছে'); },
+  received: d => { const m = meds.find(x=>x.id===d.id); m.stock += perDay(m)*30; state.ordered[d.id] = false; render(); toast(`${label(m)} — স্টক বেড়ে ${bn(m.stock)}টি হয়েছে`); },
+  'stock-open': d => { const m = meds.find(x=>x.id===d.id); stepVal = m.stock;
+    openSheet('meds', `<h3>স্টক বদলান</h3><p>${label(m)} — পরিবারের কেউ স্ট্রিপ কিনে আনলে এখানে ঠিক সংখ্যা বসান।</p>
+      <div class="stepper"><button data-act="step" data-n="-1" aria-label="১টি কমান">−</button><output id="stepOut">${bn(stepVal)}</output><button data-act="step" data-n="1" aria-label="১টি বাড়ান">+</button></div>
+      <div class="bignum"><button data-act="step" data-n="10">+${bn(10)}</button><button data-act="step" data-n="30">+${bn(30)}</button><button data-act="step" data-n="60">+${bn(60)}</button></div>
+      ${sheetBtns(`<button class="btn soft" data-act="close">বাতিল</button>`, `<button class="btn primary" data-act="stock-save" data-id="${m.id}">সংরক্ষণ করুন</button>`)}`); },
+  step: d => { stepVal = Math.max(0, stepVal + Number(d.n)); $('#stepOut').textContent = bn(stepVal); },
+  'stock-save': d => { meds.find(x=>x.id===d.id).stock = stepVal; closeSheets(); render(); toast('স্টক ঠিক করা হয়েছে'); },
+
+  /* OCR flow: blurry -> retry -> review -> confirm, or manual */
+  scan: () => { scanTry++; if (scanTry === 1) ACT['scan-blur'](); else ACT['scan-review']({ draft:'ocr' }); },
+  'scan-blur': () => openSheet('meds', `<h3>${ico('alert')} ছবি অস্পষ্ট হয়েছে</h3><p>আলো বেশি জায়গায় কাগজটা সমান করে রাখুন, তারপর আবার তুলুন। চাইলে নিজেই লিখে যোগ করতে পারেন।</p>
+      ${sheetBtns(`<button class="btn soft" data-act="scan-manual">হাতে লিখুন</button>`, `<button class="btn primary" data-act="scan-retry">${ico('camera')}আবার তুলুন</button>`)}`),
+  'scan-retry': () => { scanTry++; ACT['scan-review']({ draft:'ocr' }); },
+  'scan-manual': () => ACT['scan-review']({ draft:'manual' }),
+  'scan-review': d => { const rows = d.draft==='manual'
+      ? [{ name:'', dose:'', when:'m', stock:30, low:false, on:true }]
+      : [{ name:'Atorvastatin', dose:'10 mg', when:'n', stock:14, low:true, on:true }, { name:'Aspirin', dose:'75 mg', when:'m', stock:30, low:false, on:true }];
+    openSheet('meds', `<h3>${d.draft==='manual' ? 'ওষুধ লিখুন' : 'ওষুধ মিলিয়ে নিন'}</h3>
+      <p>${d.draft==='manual' ? 'নাম, মাত্রা আর সময় লিখুন।' : 'ছবি থেকে পাওয়া ওষুধ। হাতের লেখা ভুল পড়া হতে পারে — ‘যোগ করুন’ চাপার আগে কিছুই যোগ হবে না।'}</p>
+      <div id="ocrRows" style="display:flex;flex-direction:column;gap:10px">${rows.map((r,i)=>`
+        <div class="ocr-row ${r.low?'low':''}" data-i="${i}">
+          <div class="ocr-top"><button class="chk" aria-pressed="true" aria-label="যোগ করুন" data-act="chk">${ico('check')}</button>${r.low?`<span style="color:#7a4a08">${ico('alert')} পড়া কঠিন — মিলিয়ে নিন</span>`:'<span>ঠিক পড়া গেছে</span>'}</div>
+          <div class="grid2"><label class="field">নাম<input value="${esc(r.name)}" data-f="name" placeholder="যেমন Atorvastatin"></label><label class="field">মাত্রা<input value="${esc(r.dose)}" data-f="dose" placeholder="যেমন 10 mg"></label></div>
+          <div class="grid2"><label class="field">কখন খাবেন<select data-f="when"><option value="m" ${r.when==='m'?'selected':''}>সকাল ৮:০০</option><option value="n" ${r.when==='n'?'selected':''}>রাত ৯:০০</option><option value="mn" ${r.when==='mn'?'selected':''}>সকাল ও রাত</option></select></label>
+            <label class="field">ট্যাবলেট আছে<input type="number" min="0" value="${r.stock}" data-f="stock"></label></div>
+        </div>`).join('')}</div>
+      <div class="err" id="ocrErr"></div>
+      ${sheetBtns(`<button class="btn soft" data-act="close">বাতিল</button>`, `<button class="btn primary" data-act="scan-confirm">যোগ করুন</button>`)}`); },
+  chk: (d, el) => el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'),
+  'scan-confirm': () => { const added = []; let bad = false;
+    $$('#ocrRows .ocr-row').forEach(row => { if ($('.chk',row).getAttribute('aria-pressed') !== 'true') return;
+      const f = k => $(`[data-f="${k}"]`,row).value.trim(); const name = f('name'); if (!name) { bad = true; return; }
+      added.push({ id:'m'+Date.now()+added.length, name, dose:f('dose'), times:WHEN[f('when')], perDose:1, stock:Math.max(0, Number(f('stock'))||0) }); });
+    if (bad) { $('#ocrErr').textContent = 'যে ওষুধ যোগ করবেন, তার নাম লিখুন।'; return; }
+    if (!added.length) { $('#ocrErr').textContent = 'অন্তত একটি ওষুধ বেছে নিন।'; return; }
+    added.forEach(m => { meds.push(m); m.times.forEach(t => { if (!(t in state.alarmOn)) state.alarmOn[t] = true; }); });
+    scanTry = 0; closeSheets(); render(); toast(`${bn(added.length)}টি ওষুধ যোগ হয়েছে`); },
+
+  /* settings */
+  'signout-open': () => openSheet('settings', `<h3>সাইন আউট করবেন?</h3><p>সাইন আউট করলে ওষুধের অ্যালার্ম বন্ধ হয়ে যেতে পারে। আবার সাইন ইন করলে চালু হবে।</p>
+      ${sheetBtns(`<button class="btn soft" data-act="close">বাতিল</button>`, `<button class="btn danger" data-act="signout-ok">সাইন আউট</button>`)}`),
+  'signout-ok': () => { closeSheets(); toast('সাইন আউট হয়েছে (ডেমো)'); },
+  'lang-toggle': () => { const o = $('#langOpts').classList.toggle('open'); $('#langBtn').setAttribute('aria-expanded', o); },
+  'lang-pick': (d, el) => { if (el.getAttribute('aria-disabled') === 'true') return toast('এই ভাষা শীঘ্রই আসছে — এখন শুধু বাংলা'); $('#langOpts').classList.remove('open'); },
+  'perm-fix': () => { if (!state.perm.battery) { state.perm.battery = true; renderPerm(); toast('ব্যাটারি সীমা ঠিক করা হয়েছে'); } else toast('অ্যালার্ম ঠিকভাবে চালু আছে'); },
+  'pin-open': () => openSheet('settings', `<h3>পরিবারের পিন দিন</h3><p>এই অংশ শুধু যিনি সাথী সেটআপ করেছেন তাঁর জন্য। <small>(ডেমো পিন: ${bn(1234)})</small></p>
+      <div class="pin">${[1,2,3,4].map(n=>`<input inputmode="numeric" maxlength="1" aria-label="পিনের ${bn(n)} নম্বর অঙ্ক" type="password">`).join('')}</div>
+      <div class="err" id="pinErr"></div>
+      <button class="mini" style="align-self:flex-start;border-color:transparent;text-decoration:underline" data-act="pin-forgot">পিন ভুলে গেছেন?</button>
+      ${sheetBtns(`<button class="btn soft" data-act="close">বাতিল</button>`, `<button class="btn primary" data-act="pin-ok">খুলুন</button>`)}`),
+  'pin-forgot': () => { closeSheets(); toast('রিসেট লিঙ্ক সেটআপ করা সদস্যের ইমেলে যাবে (ডেমো)'); },
+  'pin-ok': () => { const v = $$('.pin input').map(i=>i.value).join(''); if (v !== '1234') { $('#pinErr').textContent = 'পিন মেলেনি। আবার চেষ্টা করুন।'; return; }
+    openSheet('settings', `<h3>সার্ভার সেটআপ</h3><p>এমুলেটর: http://10.0.2.2:8787 · ফোন USB: http://localhost:8787</p>
+      <label class="field">সার্ভার ঠিকানা<input id="srv" value="http://localhost:8787" inputmode="url"></label>
+      <div class="err" id="srvMsg"></div>
+      ${sheetBtns(`<button class="btn soft" data-act="close">বন্ধ করুন</button>`, `<button class="btn primary" data-act="server-save">সংরক্ষণ করে যাচাই করুন</button>`)}`); },
+  'server-save': () => { const v = $('#srv').value.trim(), msg = $('#srvMsg');
+    if (!/^https?:\/\/.+/i.test(v)) { msg.style.color = ''; msg.textContent = 'ঠিকানা http:// বা https:// দিয়ে শুরু করুন।'; return; }
+    msg.style.color = 'var(--mut)'; msg.textContent = 'যাচাই করা হচ্ছে…';
+    setTimeout(() => { if ($('#srvMsg')) { msg.style.color = 'var(--green)'; msg.textContent = '✓ সংযোগ ঠিক আছে'; } }, 900); },
+
+  /* SOS dispatch */
+  'sos-cancel': () => { clearInterval(sosCount); closeSheets(); toast('সাহায্য পাঠানো বাতিল করা হয়েছে'); },
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const fn = ACT[el.dataset.act]; if (!fn) return;
+  if (el.dataset.stop) e.stopPropagation();
+  fn(el.dataset, el);
+});
+$$('.square').forEach(s => s.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); go('live'); } }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheets(); });
+document.addEventListener('input', e => { if (e.target.closest('.pin')) { const i = e.target; i.value = i.value.replace(/\D/g,''); if (i.value && i.nextElementSibling) i.nextElementSibling.focus(); } });
+
+/* ============ live talk ============ */
+const liveIcon = $('#liveIcon');
+function setLive(speaking){
+  liveIcon.innerHTML = speaking ? '<div class="wave"><b></b><b></b><b></b><b></b><b></b></div>' : ico('mic');
+  $('#liveState').textContent = speaking ? 'সাথী বলছে' : 'শুনছি… আপনি বলুন';
+  $('#liveHint').textContent = speaking ? 'থামাতে ট্যাপ করুন' : 'কথা শেষ হলে একটু থামুন';
+  const chat = $('#liveChat');
+  if (!speaking && !$('#partial')) chat.insertAdjacentHTML('beforeend','<div class="msg u" id="partial"><small>আপনি</small>আমার পরের ওষুধ কখন…</div>');
+  if (speaking) $('#partial')?.remove();
+}
+let speaking = true; setLive(true);
+const lc = $('#liveCard'); const flip = () => { speaking = !speaking; setLive(speaking); };
+lc.addEventListener('click', flip); lc.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); flip(); } });
+$('#noise').addEventListener('click', e => { const b=e.currentTarget; const on=b.getAttribute('aria-checked')!=='true'; b.setAttribute('aria-checked', on); toast(on?'বাইরের শব্দ কমানো চালু':'বাইরের শব্দ কমানো বন্ধ'); });
+
+/* ============ SOS: 3-second hold -> 5-second cancel window -> dispatched ============ */
+const sos = $('#sos'), sosLabel = $('#sosLabel'), SOS_IDLE = 'সাহায্যের জন্য ৩ সেকেন্ড চেপে ধরুন';
+let sosT, sosTick, sosCount;
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch(_){} };
+function sosStart(){
+  sos.classList.add('holding'); let n = 3; sosLabel.textContent = `ধরে রাখুন… ${bn(n)}`; buzz(25);
+  sosTick = setInterval(() => { n--; if (n > 0) { sosLabel.textContent = `ধরে রাখুন… ${bn(n)}`; buzz(25); } }, 1000);
+  sosT = setTimeout(() => { sosStop(true); sosFire(); }, 3000);
+}
+function sosStop(fired){ clearTimeout(sosT); clearInterval(sosTick); sos.classList.remove('holding'); sosLabel.textContent = SOS_IDLE; if (!fired) { /* released early */ } }
+function sosFire(){
+  buzz([200,100,200]); let s = 5;
+  const draw = () => openSheet('home', `<h3 style="color:var(--red)">${ico('shield')} সাহায্য পাঠানো হচ্ছে</h3>
+    <p>${bn(s)} সেকেন্ডে অর্জুন ও পরিবারকে জানানো হবে। ভুল করে চাপলে এখনই বাতিল করুন।</p>
+    <div class="countbar ${s===5?'':'run'}" id="cb"><i></i></div>
+    <button class="btn danger" data-act="sos-cancel" style="min-height:60px;font-size:18px">ভুল হয়েছে — বাতিল করুন</button>`);
+  draw(); requestAnimationFrame(() => requestAnimationFrame(() => $('#cb')?.classList.add('run')));
+  sosCount = setInterval(() => { s--; if (s <= 0) { clearInterval(sosCount);
+      openSheet('home', `<h3 style="color:var(--green)">${ico('check')} পরিবারকে জানানো হয়েছে</h3><p>অর্জুন ও পরিবারের সবাই আপনার অবস্থান ও বার্তা পেয়েছেন। ফোন কাছে রাখুন।</p><button class="btn soft" data-act="close">বন্ধ করুন</button>`); }
+    else { const p = $('.sheet p'); if (p) p.textContent = `${bn(s)} সেকেন্ডে অর্জুন ও পরিবারকে জানানো হবে। ভুল করে চাপলে এখনই বাতিল করুন।`; } }, 1000);
+}
+sos.addEventListener('pointerdown', e => { e.preventDefault(); sosStart(); });
+['pointerup','pointerleave','pointercancel'].forEach(ev => sos.addEventListener(ev, () => { if (sos.classList.contains('holding')) { sosStop(false); toast('৩ সেকেন্ড ধরে রাখতে হবে'); } }));
+sos.addEventListener('keydown', e => { if ((e.key==='Enter'||e.key===' ') && !e.repeat) { e.preventDefault(); sosStart(); } });
+sos.addEventListener('keyup', e => { if ((e.key==='Enter'||e.key===' ') && sos.classList.contains('holding')) sosStop(false); });
+sos.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ============ boot ============ */
+document.body.classList.add('proto');
+render(); go(location.hash.slice(1) in NAMES ? location.hash.slice(1) : 'home', true);
+</script>
+</body>
+</html>

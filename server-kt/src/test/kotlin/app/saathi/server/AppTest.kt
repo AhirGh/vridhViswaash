@@ -105,4 +105,33 @@ class AppTest {
         assertTrue(html.contains("Kamala's day"))
         assertTrue(html.contains("Medicines today"))
     }
+
+    @Test
+    fun `refill order and received endpoints update orders and stock`() {
+        val store = newStore()
+        withApp(store) {
+            val orderRes = post("/api/medicines/m_amlo/order")
+            assertEquals(HttpStatusCode.OK, orderRes.status)
+            val orderId = orderRes.json().str("id")
+            val stateAfterOrder = client.get("/api/state").json()
+            assertEquals(1, (stateAfterOrder["orders"] as JsonArray).size)
+
+            val prevDays = store.read().medicines.first { it.id == "m_amlo" }.stockDays
+            assertEquals(HttpStatusCode.OK, post("/api/orders/$orderId/received", """{"medicineId":"m_amlo"}""").status)
+            val newDays = store.read().medicines.first { it.id == "m_amlo" }.stockDays
+            assertTrue(newDays > prevDays)
+        }
+    }
+
+    @Test
+    fun `adding a contact makes it visible in state`() {
+        val store = newStore()
+        withApp(store) {
+            val res = post("/api/contacts", """{"name":"Dr. Sen","relation":"doctor","phone":"+919876543210"}""")
+            assertEquals(HttpStatusCode.OK, res.status)
+            val s = client.get("/api/state").json()
+            val names = (s["contacts"] as JsonArray).map { it.jsonObject.str("name") }
+            assertTrue("Dr. Sen" in names)
+        }
+    }
 }

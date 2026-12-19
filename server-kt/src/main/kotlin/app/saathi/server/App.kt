@@ -210,6 +210,93 @@ fun Application.saathiModule(
             call.respond(if (out.isError) HttpStatusCode.BadRequest else HttpStatusCode.OK, out)
         }
 
+        post("/api/medicines/{id}/order") {
+            val store = storeOf(call)
+            val medId = call.parameters["id"].orEmpty()
+            val now = store.now().toString()
+            val placed = store.update { db ->
+                val med = db.medicines.firstOrNull { it.id == medId } ?: return@update null
+                val perDay = med.times.size.coerceAtLeast(1)
+                val qtyPacks = ((perDay * 30) + 14) / 15
+                val prod = db.products.firstOrNull { it.id == med.productId }
+                val item = OrderItem(
+                    productId = prod?.id ?: med.productId.ifBlank { med.id },
+                    name = prod?.name ?: med.name,
+                    pack = prod?.pack ?: "30-day refill",
+                    qty = qtyPacks.coerceIn(1, 10),
+                    price = prod?.price ?: 0,
+                )
+                val order = Order(
+                    id = newId("o"),
+                    items = listOf(item),
+                    total = item.price * item.qty,
+                    pharmacy = db.pharmacy,
+                    status = "placed",
+                    eta = "tomorrow by 7 pm",
+                    createdAt = now,
+                )
+                db.orders.add(0, order)
+                db.feed.add(0, FeedEvent(newId("f"), now, "order", "Refill ordered: ${med.name}", "${item.qty} × ${item.name}. Arrives ${order.eta}.", "info"))
+                order
+            }
+            if (placed == null) call.respond(HttpStatusCode.NotFound, obj("error" to "No medicine with that id."))
+            else call.respond(HttpStatusCode.OK, placed)
+        }
+
+        post("/api/orders/{id}/received") {
+            val store = storeOf(call)
+            val orderId = call.parameters["id"].orEmpty()
+            val medIdHint = call.jsonBody().str("medicineId").ifBlank { null }
+            val now = store.now().toString()
+            val updated = store.update { db ->
+                val oIdx = db.orders.indexOfFirst { it.id == orderId }
+                if (oIdx < 0) return@update false
+                val ord = db.orders[oIdx]
+                db.orders[oIdx] = ord.copy(status = "delivered")
+                val targetIndices = db.medicines.indices.filter { i ->
+                    val m = db.medicines[i]
+                    (medIdHint != null && m.id == medIdHint) ||
+                        ord.items.any { item ->
+                            (m.productId.isNotBlank() && item.productId == m.productId) ||
+                                item.name.contains(m.name.substringBefore(' '), ignoreCase = true)
+                        }
+                }
+                targetIndices.forEach { i ->
+                    val m = db.medicines[i]
+                    val perDay = m.times.size.coerceAtLeast(1)
+                    val curPills = m.pills ?: (m.stockDays * perDay)
+                    val nextPills = curPills + (perDay * 30)
+                    val nextDays = (nextPills + perDay - 1) / perDay
+                    db.medicines[i] = m.copy(pills = nextPills, stockDays = nextDays)
+                }
+                db.feed.add(0, FeedEvent(newId("f"), now, "order", "Refill delivered", ord.items.joinToString(", ") { it.name }, "info"))
+                true
+            }
+            if (!updated) call.respond(HttpStatusCode.NotFound, obj("error" to "No order with that id."))
+            else call.respond(HttpStatusCode.OK, obj("ok" to true))
+        }
+
+        post("/api/contacts") {
+            val store = storeOf(call)
+            val b = call.jsonBody()
+            val name = b.str("name").trim().take(60)
+            val relation = b.str("relation").trim().take(40).ifEmpty { "family" }
+            val phone = b.str("phone").trim().take(24)
+            val role = b.str("role").trim().take(24).ifEmpty { "family" }
+            if (name.isEmpty() || phone.isEmpty()) {
+                return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "name and phone are required"))
+            }
+            val now = store.now().toString()
+            val added = store.update { db ->
+                val nextOrder = (db.contacts.maxOfOrNull { it.notifyOrder } ?: 0) + 1
+                val contact = Contact(newId("c"), name, relation, phone, role, nextOrder)
+                db.contacts.add(contact)
+                db.feed.add(0, FeedEvent(newId("f"), now, "system", "Added contact: $name", "$relation · $phone", "info"))
+                contact
+            }
+            call.respond(HttpStatusCode.OK, added)
+        }
+
         // The SOS button never waits for the AI.
         post("/api/sos") {
             val store = storeOf(call)

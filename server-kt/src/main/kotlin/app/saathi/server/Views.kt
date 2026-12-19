@@ -18,6 +18,7 @@ data class MedicineToday(
     val stockDays: Int,
     val productId: String,
     val doses: List<DoseView>,
+    val pills: Int? = null,
 )
 
 fun medicinesToday(db: Db, now: Instant): List<MedicineToday> {
@@ -36,6 +37,7 @@ fun medicinesToday(db: Db, now: Instant): List<MedicineToday> {
                 }
                 DoseView(time, status)
             },
+            pills = m.pills,
         )
     }
 }

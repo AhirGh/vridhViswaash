@@ -64,7 +64,14 @@ class GeminiOcrTransport(private val apiKey: String, private val http: HttpClien
 }
 
 @Serializable
-data class ScanResponse(val prescription: PrescriptionRecord, val pending: PendingAction)
+data class ScanResponse(
+    val prescription: PrescriptionRecord,
+    val pending: PendingAction,
+    val overallConfidence: String = prescription.overallConfidence,
+    val overallConfidenceScore: Int = prescription.confidenceScore,
+    val cautionNote: String = prescription.cautionNote,
+    val requiresConfirmation: Boolean = prescription.requiresConfirmation,
+)
 
 private const val MAX_IMAGE_CHARS = 8_000_000 // about 6 MB of picture
 private val MIMES = setOf("image/jpeg", "image/png", "image/webp")
@@ -101,8 +108,22 @@ fun Application.ocrModule(stores: UserStores, env: Map<String, String>, transpor
                 return@post call.respond(HttpStatusCode.UnprocessableEntity, obj("error" to "I could not find medicines in this picture. Lay the paper flat in good light and try again."))
             }
             val out = recordScan(store, result, store.now().toString())
-            println("[saathi][scan] read ${result.medicines.size} medicines")
+            println("[saathi][scan] read ${result.medicines.size} medicines (confidence=${result.overallConfidence}/${result.overallConfidenceScore})")
             call.respond(ScanResponse(out.record, out.pending))
+        }
+
+        post("/api/prescription/save") {
+            val user = call.attributes.getOrNull(AuthUserKey)
+            val store = user?.let { stores.forUser(it.uid) } ?: stores.default
+            val raw = call.receiveText()
+            val req = runCatching { SaathiJson.decodeFromString<SavePrescriptionRequest>(raw) }.getOrNull()
+                ?: return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "Invalid prescription form payload."))
+            try {
+                val res = saveCustomPrescription(store, req, store.now().toString())
+                call.respond(HttpStatusCode.OK, res)
+            } catch (e: SavePrescriptionException) {
+                call.respond(HttpStatusCode.fromValue(e.statusCode), obj("error" to (e.message ?: "Could not save prescription.")))
+            }
         }
     }
 }

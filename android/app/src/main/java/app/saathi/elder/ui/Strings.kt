@@ -86,6 +86,12 @@ enum class S(val en: String, val hi: String, val bn: String) {
     ADD_N("Add {n} medicines", "{n} दवाइयाँ जोड़ें", "{n}টি ওষুধ যোগ করুন"),
     SCAN_AGAIN("Scan again", "फिर स्कैन करें", "আবার স্ক্যান করুন"),
     SCAN_DONE("Done. The medicines are added and their reminders are set.", "हो गया। दवाइयाँ जुड़ गईं और याद दिलाने का समय लग गया।", "হয়ে গেছে। ওষুধ যোগ হয়েছে আর মনে করানোর সময় ঠিক হয়েছে।"),
+    RX_FORM_BTN("Prescription & schedule form", "पर्चा व रूटीन फ़ॉर्म", "প্রেসক্রিপশন ও রুটিন ফর্ম"),
+    RX_FORM_TITLE("Prescription routine", "पर्चा और रूटीन", "প্রেসক্রিপশন রুটিন"),
+    RX_FORM_SAVE("Save routine & reminders", "रूटीन और अलार्म सहेजें", "রুটিন ও রিমাইন্ডার সেভ করুন"),
+    RX_FORM_SAVED("Saved. Your medicines and schedule reminders are updated.", "सहेजा गया। आपकी दवाइयाँ और अलार्म अपडेट हो गए।", "সেভ হয়েছে। আপনার ওষুধ ও রিমাইন্ডার আপডেট হয়েছে।"),
+    METRICS_DASH_BTN("Checkup metrics & discipline", "स्वास्थ्य माप और अनुशासन", "স্বাস্থ্য মাপ ও ওষুধের হিসাব"),
+    METRICS_TITLE("Progress & checkups", "प्रगति और जाँच", "অগ্রগতি ও স্বাস্থ্য পরীক্ষা"),
     BACK_HOME("Back to home", "होम पर लौटें", "হোমে ফিরুন");
 
     fun text(lang: Lang, vars: Map<String, String> = emptyMap()): String {

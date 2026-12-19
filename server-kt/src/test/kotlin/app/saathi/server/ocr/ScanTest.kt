@@ -76,6 +76,26 @@ class ScanParseTest {
         assertTrue(s.contains("Amlodipine 5 mg at 8:00"))
         assertTrue(s.contains("Zzz at no fixed time (please check this one)"))
     }
+
+    @Test
+    fun `cautious confidence downgrades optimistic high labels when fields are incomplete or handwritten`() {
+        val missingDose = parseScan("""{"legibility":"printed","medicines":[{"name":"Aspirin","dose":"","times":["08:00"],"confidence":"high","confidenceScore":98}]}""")!!
+        assertEquals("medium", missingDose.medicines[0].confidence)
+        assertEquals("medium", missingDose.overallConfidence)
+        assertTrue(missingDose.requiresConfirmation)
+        assertTrue(missingDose.overallConfidenceScore < 80)
+
+        val handwritten = parseScan("""{"legibility":"clear_handwriting","medicines":[{"name":"Metformin","dose":"500 mg","times":["08:00","20:00"],"confidence":"high","confidenceScore":95}]}""")!!
+        assertEquals("medium", handwritten.medicines[0].confidence)
+        assertEquals("medium", handwritten.overallConfidence)
+        assertTrue(handwritten.requiresConfirmation)
+
+        val mixed = parseScan("""{"legibility":"printed","medicines":[{"name":"Amlodipine","dose":"5 mg","times":["08:00"],"durationDays":30,"confidence":"high","confidenceScore":90},{"name":"Glimepiride?","dose":"1 mg","times":[],"confidence":"medium","confidenceScore":70}]}""")!!
+        assertEquals("low", mixed.medicines[1].confidence)
+        assertEquals("low", mixed.overallConfidence)
+        assertTrue(mixed.overallConfidenceScore < 60)
+        assertTrue(mixed.requiresConfirmation)
+    }
 }
 
 class ScanFlowTest {
@@ -147,5 +167,56 @@ class ScanFlowTest {
         assertEquals(HttpStatusCode.BadGateway, postScan({ _, _, _ -> error("down") }, """{"image":"AAAA"}""").first)
         assertEquals(HttpStatusCode.ServiceUnavailable, postScan(null, """{"image":"AAAA"}""").first)
         assertFalse(postScan({ _, _, _ -> error("down") }, """{"image":"AAAA"}""").second.contains("down"))
+    }
+
+    @Test
+    fun `save endpoint persists custom multi-time routines and enforces double-check for medium or low confidence`() = runBlocking {
+        val store = newStore()
+        val scanOut = recordScan(
+            store,
+            parseScan("""{"legibility":"clear_handwriting","medicines":[{"name":"Dolo","dose":"650 mg","times":["08:00"],"confidence":"medium"}]}""")!!,
+            "2026-12-19T10:00:00Z",
+        )
+        testApplication {
+            application {
+                saathiModule(store, Agent("offline", null))
+                ocrModule(UserStores.single(store), emptyMap()) { _, _, _ -> answer }
+            }
+
+            // Medium confidence without userVerified must be blocked with 400
+            val blocked = client.post("/api/prescription/save") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"prescriptionName":"Fever Rx","pendingActionId":"${scanOut.pending.id}","scanConfidence":"medium","userVerified":false,"medicines":[{"name":"Dolo","dose":"650 mg","timesPerDay":3,"times":["08:00","14:00","21:00"]}]}""")
+            }
+            assertEquals(HttpStatusCode.BadRequest, blocked.status)
+
+            // Same request with userVerified=true succeeds and stores edited 3 daily times
+            val ok = client.post("/api/prescription/save") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"prescriptionName":"Fever Rx","pendingActionId":"${scanOut.pending.id}","scanConfidence":"medium","scanConfidenceScore":62,"userVerified":true,"medicines":[{"name":"Dolo","dose":"650 mg","timesPerDay":3,"times":["08:00","14:00","21:00"],"instructions":"after food","durationDays":5}]}""")
+            }
+            assertEquals(HttpStatusCode.OK, ok.status)
+
+            // Manual routine creation without prior OCR scan succeeds directly
+            val manual = client.post("/api/prescription/save") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"prescriptionName":"Eye Drops","scanConfidence":"manual","medicines":[{"name":"Refresh Tears","dose":"1 drop","timesPerDay":4,"times":["07:30","12:00","17:30","22:00"],"durationDays":15}]}""")
+            }
+            assertEquals(HttpStatusCode.OK, manual.status)
+
+            // Invalid time rejects cleanly
+            val badTime = client.post("/api/prescription/save") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"scanConfidence":"manual","medicines":[{"name":"TestMed","times":["99:00"]}]}""")
+            }
+            assertEquals(HttpStatusCode.BadRequest, badTime.status)
+        }
+
+        val db = store.read()
+        val dolo = db.medicines.first { it.name == "Dolo" }
+        assertEquals(listOf("08:00", "14:00", "21:00"), dolo.times)
+        assertEquals(5, dolo.stockDays)
+        assertEquals("confirmed", db.pendingActions.first { it.id == scanOut.pending.id }.status)
+        assertTrue(db.medicines.any { it.name == "Refresh Tears" && it.times.size == 4 })
     }
 }

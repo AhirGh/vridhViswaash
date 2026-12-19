@@ -29,13 +29,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Set by the home screen to start the talk screen with a request already asked. */
     var autoAsk by mutableStateOf<String?>(null)
 
-    /** True when the server answered "sign in required" (HTTP 401). The sign-in screen shows. */
-    var needsLogin by mutableStateOf(false); private set
+    enum class Screen { HOME, TALK, SETTINGS, LIVE, SCAN }
+
+    /**
+     * Where the person is in the journey. Signed-in people go straight to the dashboard.
+     * A build without Firebase (no google-services.json) also goes straight in, so the app can still be tried.
+     */
+    enum class Stage { WELCOME, LOGIN, APP }
+
+    var stage by mutableStateOf(if (Auth.signedIn(app) || !Auth.available(app)) Stage.APP else Stage.WELCOME)
+        private set
     var signingIn by mutableStateOf(false); private set
     var loginError by mutableStateOf<String?>(null); private set
     var accountEmail by mutableStateOf(Auth.email(app)); private set
-
-    enum class Screen { HOME, TALK, SETTINGS, LIVE, SCAN }
+    var accountName by mutableStateOf(Auth.name(app)); private set
 
     init {
         viewModelScope.launch {
@@ -47,7 +54,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() {
-        if (needsLogin) return
+        if (stage != Stage.APP) return
         viewModelScope.launch {
             runCatching { api.state() }
                 .onSuccess {
@@ -57,10 +64,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     runCatching { Alarms.schedule(getApplication(), it.medicinesToday) }
                 }
                 .onFailure {
-                    if (it is UnauthorizedException) needsLogin = true else serverError = true
+                    if (it is UnauthorizedException) {
+                        // The server wants a login this phone does not have (or did not accept).
+                        loginError = null
+                        stage = Stage.LOGIN
+                    } else {
+                        serverError = true
+                    }
                 }
         }
     }
+
+    fun continueToLogin() { loginError = null; stage = Stage.LOGIN }
+
+    fun backToWelcome() { loginError = null; stage = Stage.WELCOME }
 
     fun signIn(activity: Activity) {
         if (signingIn) return
@@ -70,7 +87,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Auth.signInWithGoogle(activity)
                 .onSuccess {
                     accountEmail = Auth.email(getApplication())
-                    needsLogin = false
+                    accountName = Auth.name(getApplication())
+                    state = null
+                    screen = Screen.HOME
+                    stage = Stage.APP
                     refresh()
                 }
                 .onFailure { loginError = it.message ?: "Sign-in failed. Try again." }
@@ -81,8 +101,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun signOut() {
         Auth.signOut(getApplication())
         accountEmail = null
+        accountName = null
         state = null
-        refresh()
+        screen = Screen.HOME
+        stage = if (Auth.available(getApplication())) Stage.WELCOME else Stage.APP
     }
 
     fun chooseLang(l: Lang) {

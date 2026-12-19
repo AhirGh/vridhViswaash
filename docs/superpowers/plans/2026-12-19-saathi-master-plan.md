@@ -107,7 +107,7 @@ The microphone, the phone's voice output and the medicine alarms have not been c
 | **3: "Polish and scale"** | hours 30 to 40 | Ready to show publicly: consent and privacy, a real database, fall detection, companionship, weekly reports, a coordinator process, demo numbers. Suggested: H2, H6, H8, H11, H12, H13, H16, H20. |
 | **Later** | no date | Hands-free "Hey Saathi", real pharmacy partner, SMS and WhatsApp, teleconsult, coordinator console, pricing screens, wearables (H7), money help (H14), home services (H15). |
 
-### Phase 1 task board (26 tasks)
+### Phase 1 task board (27 tasks)
 | Task | What | Status | Needs |
 |---|---|---|---|
 | P1-1 | Android project builds | DONE | none |
@@ -122,6 +122,7 @@ The microphone, the phone's voice output and the medicine alarms have not been c
 | P1-10 | Instant yes/no, no AI call | DONE (0.05 s; books within 1 s on the phone) | none |
 | P1-22 | Speed: fewer Gemini calls | NOT started (planned, measured) | none |
 | P1-19 | Real test phone numbers for SOS | NOT started | owner's numbers |
+| P1-27 | **App redesign** (Welcome, Google sign-in, per-user dashboard, Live, Scan, Settings) | BUILT; app and server compile; **not seen on a phone**; no tests run | Doctor photo at `android/app/src/main/res/drawable-nodpi/welcome_doctor.jpg`; optional Atkinson Hyperlegible font files |
 | P1-26 | **Prescription scan (photo to medicines)**: separate module | BUILT; compiled (see P1-26 notes); **no tests run, not tried with a real photo** | Gemini key (set); phone camera; a real prescription |
 | P1-25 | **Live voice (Gemini Live, real-time talk)**: separate module | BUILT; server and app compile; **no tests run, not tried on a phone or against real Gemini Live** | Gemini key (set); phone with mic; headphones for the first test |
 | P1-24 | Google sign-in (Firebase) and one data set per user | BUILT and compiled; **no tests run, not tried on a phone or real Firebase** | Google provider on, Android app registered with SHA-1, `google-services.json`, `SAATHI_REQUIRE_LOGIN=true` |
@@ -542,6 +543,10 @@ This is the "Tier 3" voice of section 2A, pulled forward by the owner. One modul
 - **How it controls the app:** Saathi calls the same tools as the typed assistant (doctors, booking, medicines, orders, calling, SOS, check-in, message family). A booking or order still shows the yes/no card and needs her yes in a later turn. Calls and SOS make the phone dial. The server sends "changed" so the app reloads its data.
 - **Limits and cautions:** a Gemini audio session lasts at most 15 minutes (the screen shows "Start again"); a call that stays silent for 90 s ends itself (`SAATHI_LIVE_IDLE_SECONDS`); every minute of a call uses Gemini credit, so End the call when done; on a phone without echo cancelling the microphone is muted while Saathi speaks (so barge-in is weaker there); use headphones for the first test. Bangla quality of this model is **untested** (do the 15-minute Bangla test). The instant yes/no shortcut is not used here (the model hears "yes" itself).
 - **Done when:** on a real phone she can say "I need a doctor for knee pain", Saathi proposes a slot, the card appears, she says "yes", and the booking is made; interrupting Saathi mid-sentence works; End call stops the audio.
+
+#### P1-27 App redesign (built; owner approved the mockups)
+Same palette, new layout. PR #2's light "linen" pages, side menu, fake OTP login, local-only Medical ID, Privacy and Accessibility pages were removed (they stay in git history, commit 67e0d83). Flow: **Welcome** (doctor photo, one line, Continue, language) -> **Sign in or sign up** (Google through Firebase only) -> **Dashboard** for the signed-in user. Signed-in users skip Welcome; sign-out returns to it; a build with no `google-services.json` goes straight to the dashboard so it can still be tried. Design rules: green voice ring as the one memorable element; rows and thin lines instead of cards; pills only for buttons; amber only for SOS and "check this"; line icons, no emoji; nothing below 14 sp; tap targets 56 to 64 dp; ring breathes only with animations on. Text for the new screens is in English, Hindi and Bangla (`Strings.kt`; needs a native speaker's review); Settings is English for the family member. A new user's dashboard shows their Google name (server `personalise`). Database use is unchanged: Firebase Auth plus one small saved record per user.
+- **To finish:** put the doctor photo at `res/drawable-nodpi/welcome_doctor.jpg`; add `atkinson_regular.ttf` and `atkinson_bold.ttf` and point `SaathiFont` in `Theme.kt` at them (the phone font is used until then).
 
 #### P1-26 Prescription scan and live-voice upgrades (built; owner tests it)
 Owner's test of live talk: "very useful". Feedback turned into these changes.

@@ -5,19 +5,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,10 +31,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -46,13 +48,13 @@ import kotlinx.coroutines.withContext
 private enum class Phase { PICK, WORKING, RESULT, DONE }
 
 /**
- * Prescription scan: take or pick a photo, the server reads it, and the medicines show on a yes/no card.
- * Nothing is added to her medicines until yes. English labels (set up by the family). A separate module:
- * if the scan fails she just sees a message and can go back.
+ * Prescription scan: take or pick a photo, the server reads it, and the medicines are listed as plain rows.
+ * Nothing is added to her medicines until yes. A separate module: if the scan fails she sees a message and can go back.
  */
 @Composable
 fun ScanScreen(vm: AppViewModel) {
     val context = LocalContext.current
+    val lang = vm.lang
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf(Phase.PICK) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -86,30 +88,25 @@ fun ScanScreen(vm: AppViewModel) {
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) photo?.let { scan(it) } }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { scan(it) } }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Scan a prescription", color = SaathiColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "✕", color = SaathiColors.Text, fontSize = 22.sp,
-                modifier = Modifier.size(48.dp).clip(CircleShape).border(1.dp, SaathiColors.Border2, CircleShape)
-                    .clickable { vm.screen = AppViewModel.Screen.HOME }.padding(top = 10.dp),
-                textAlign = TextAlign.Center,
-            )
+            Text(S.SCAN_TITLE.text(lang), color = SaathiColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            RoundIconButton(Icons.Outlined.Close, S.CLOSE.text(lang)) { vm.screen = AppViewModel.Screen.HOME }
         }
         message?.let {
             Text(
-                it, color = SaathiColors.Amber, fontSize = 16.sp,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SaathiColors.AmberBg).padding(12.dp),
+                it, color = SaathiColors.Amber, fontSize = 16.sp, lineHeight = 22.sp,
+                modifier = Modifier.fillMaxWidth().background(SaathiColors.AmberBg, SaathiShapes.Small).padding(12.dp),
             )
         }
 
         when (phase) {
             Phase.PICK -> {
-                Text(
-                    "Lay the paper flat in good light, fill the picture with it, and take one clear photo. Saathi will read the medicines and ask you before adding anything.",
-                    color = SaathiColors.Muted, fontSize = 16.sp,
-                )
-                BigButton("📷 Take a photo", Modifier.fillMaxWidth()) {
+                Text(S.SCAN_TIP.text(lang), color = SaathiColors.Muted, fontSize = 18.sp, lineHeight = 26.sp)
+                BigButton(S.TAKE_PHOTO.text(lang), Modifier.fillMaxWidth(), icon = Icons.Outlined.PhotoCamera) {
                     runCatching {
                         val file = File(context.cacheDir, "scan/rx.jpg").also { it.parentFile?.mkdirs() }
                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
@@ -117,57 +114,66 @@ fun ScanScreen(vm: AppViewModel) {
                         camera.launch(uri)
                     }.onFailure { message = "The camera could not be opened. Choose a picture from the gallery instead." }
                 }
-                OutlineBigButton("🖼️ Choose from gallery", Modifier.fillMaxWidth()) {
+                OutlineBigButton(S.PICK_GALLERY.text(lang), Modifier.fillMaxWidth(), icon = Icons.Outlined.Image) {
                     gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
             }
 
-            Phase.WORKING -> Text("Reading the prescription… this takes a few seconds.", color = SaathiColors.Text, fontSize = 20.sp, modifier = Modifier.padding(vertical = 24.dp))
+            Phase.WORKING -> Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                CircularProgressIndicator(color = SaathiColors.Green, trackColor = SaathiColors.GreenDeep)
+                Text(S.READING.text(lang), color = SaathiColors.Text, fontSize = 20.sp)
+            }
 
             Phase.RESULT -> reply?.let { r ->
-                if (r.prescription.doctor.isNotBlank()) Text("Doctor: ${r.prescription.doctor}", color = SaathiColors.Muted, fontSize = 16.sp)
-                r.prescription.medicines.forEach { m ->
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SaathiColors.Surface)
-                            .border(1.dp, if (m.confidence == "low") SaathiColors.Amber else SaathiColors.Border, RoundedCornerShape(16.dp)).padding(14.dp),
-                    ) {
-                        Text("${m.name} ${m.dose}".trim(), color = SaathiColors.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            (if (m.times.isEmpty()) "No fixed time" else m.times.joinToString(", ")) +
-                                (if (m.instructions.isNotBlank()) " · ${m.instructions}" else ""),
-                            color = SaathiColors.Muted, fontSize = 15.sp,
-                        )
-                        if (m.confidence == "low") Text("Please check this one against the paper.", color = SaathiColors.Amber, fontSize = 14.sp)
+                val meds = r.prescription.medicines
+                Text(S.SCAN_FOUND.text(lang, mapOf("n" to meds.size.toString())), color = SaathiColors.Text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    (if (r.prescription.doctor.isNotBlank()) r.prescription.doctor + ". " else "") + S.SCAN_CHECK.text(lang),
+                    color = SaathiColors.Muted, fontSize = 17.sp, lineHeight = 24.sp,
+                )
+                Column {
+                    meds.forEach { m ->
+                        Hairline()
+                        val doubtful = m.confidence == "low"
+                        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
+                            if (doubtful) Box(Modifier.width(4.dp).fillMaxHeight().background(SaathiColors.Amber))
+                            Column(Modifier.padding(start = if (doubtful) 10.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("${m.name} ${m.dose}".trim(), color = SaathiColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    (if (m.times.isEmpty()) "–" else m.times.joinToString(", ")) +
+                                        (if (m.instructions.isNotBlank()) ", ${m.instructions}" else ""),
+                                    color = SaathiColors.Muted, fontSize = 16.sp,
+                                )
+                                if (doubtful) Text(S.SCAN_DOUBT.text(lang), color = SaathiColors.Amber, fontSize = 16.sp)
+                            }
+                        }
+                    }
+                    Hairline()
+                }
+                BigButton(S.ADD_N.text(lang, mapOf("n" to meds.size.toString())), Modifier.fillMaxWidth(), enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        runCatching { vm.api.confirm(r.pending.id) }
+                            .onSuccess { vm.refresh(); phase = Phase.DONE }
+                            .onFailure { message = S.COULD_NOT.text(lang) }
+                        busy = false
                     }
                 }
-                Text("Check the list against the paper before saying yes. Saathi can misread handwriting.", color = SaathiColors.Muted, fontSize = 14.sp)
-                ConfirmCard(
-                    r.pending, vm.lang, busy,
-                    onYes = {
-                        busy = true
-                        scope.launch {
-                            runCatching { vm.api.confirm(r.pending.id) }
-                                .onSuccess { vm.refresh(); phase = Phase.DONE }
-                                .onFailure { message = "Could not add them. Please try again."; }
-                            busy = false
-                        }
-                    },
-                    onNo = {
-                        busy = true
-                        scope.launch {
-                            runCatching { vm.api.cancel(r.pending.id) }
-                            reply = null
-                            phase = Phase.PICK
-                            busy = false
-                        }
-                    },
-                )
+                OutlineBigButton(S.SCAN_AGAIN.text(lang), Modifier.fillMaxWidth(), enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        runCatching { vm.api.cancel(r.pending.id) }
+                        reply = null
+                        phase = Phase.PICK
+                        busy = false
+                    }
+                }
             }
 
             Phase.DONE -> {
-                Text("Done. The medicines are added and their reminders are set.", color = SaathiColors.Green, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                BigButton("Back to home", Modifier.fillMaxWidth()) { vm.screen = AppViewModel.Screen.HOME }
-                OutlineBigButton("Scan another", Modifier.fillMaxWidth()) { reply = null; phase = Phase.PICK }
+                Text(S.SCAN_DONE.text(lang), color = SaathiColors.Green, fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+                BigButton(S.BACK_HOME.text(lang), Modifier.fillMaxWidth()) { vm.screen = AppViewModel.Screen.HOME }
+                OutlineBigButton(S.SCAN_AGAIN.text(lang), Modifier.fillMaxWidth()) { reply = null; phase = Phase.PICK }
             }
         }
     }

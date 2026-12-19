@@ -79,6 +79,13 @@ class AuthTest {
     }
 
     @Test
+    fun `a new user sees their own Google name, not the demo name`() = withLogin {
+        val elder = getAs("/api/state", "tok-a").json()["elder"]!!.jsonObject
+        assertEquals("Asha", elder.str("name"))
+        assertEquals("Bimal", getAs("/api/state", "tok-b").json()["elder"]!!.jsonObject.str("name"))
+    }
+
+    @Test
     fun `with login off the sign-in check says so and no token is needed`() = runBlocking {
         testApplication {
             application { saathiModule(newStore(), Agent("offline", null)) }

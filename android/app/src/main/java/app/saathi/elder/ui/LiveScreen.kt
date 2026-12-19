@@ -1,21 +1,19 @@
 package app.saathi.elder.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,9 +38,9 @@ import app.saathi.elder.sos.Sos
 import kotlinx.coroutines.launch
 
 /**
- * Real-time talking: she just speaks, Saathi answers at once, and can book, order, call or raise an SOS by voice.
- * The yes/no card still appears for anything that spends money or time. Separate from the normal Talk screen:
- * if live talk fails, a button takes her there. English labels for now (the voice itself speaks her language).
+ * Real-time talking. The voice ring is the screen; what she says is small and quiet, what Saathi says is large.
+ * No chat bubbles: it reads like a conversation on paper. The yes card appears for anything that spends money or time.
+ * If live talk fails, a button takes her to the typed screen.
  */
 @Composable
 fun LiveScreen(vm: AppViewModel) {
@@ -76,38 +74,40 @@ fun LiveScreen(vm: AppViewModel) {
 
     val statusText = when (ctl.status) {
         Status.IDLE -> ""
-        Status.CONNECTING -> "Connecting…"
-        Status.LISTENING -> "Listening. Just speak."
-        Status.SPEAKING -> "Saathi is speaking"
-        Status.ENDED -> "Call ended"
-        Status.FAILED -> "Live talk stopped"
+        Status.CONNECTING -> S.CONNECTING.text(lang)
+        Status.LISTENING -> S.LISTENING.text(lang)
+        Status.SPEAKING -> S.SPEAKING.text(lang)
+        Status.ENDED -> S.CALL_ENDED.text(lang)
+        Status.FAILED -> S.LIVE_STOPPED.text(lang)
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Live talk", color = SaathiColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "✕", color = SaathiColors.Text, fontSize = 22.sp,
-                modifier = Modifier.size(48.dp).clip(CircleShape).border(1.dp, SaathiColors.Border2, CircleShape)
-                    .clickable { ctl.stop(); vm.screen = AppViewModel.Screen.HOME }.padding(top = 10.dp),
-                textAlign = TextAlign.Center,
-            )
+            Text(S.LIVE_TITLE.text(lang), color = SaathiColors.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            RoundIconButton(Icons.Outlined.Close, S.CLOSE.text(lang)) { ctl.stop(); vm.screen = AppViewModel.Screen.HOME }
         }
-        Text(
-            statusText,
-            color = if (ctl.status == Status.LISTENING) SaathiColors.Green else SaathiColors.Muted,
-            fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-        )
-        ctl.message?.let {
+
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            VoiceRing(128.dp, active = ctl.status == Status.LISTENING || ctl.status == Status.SPEAKING, description = statusText)
             Text(
-                it, color = SaathiColors.Amber, fontSize = 15.sp,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SaathiColors.AmberBg).padding(12.dp),
+                statusText,
+                color = if (ctl.status == Status.LISTENING) SaathiColors.Green else SaathiColors.Muted,
+                fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
             )
         }
 
-        LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(ctl.lines) { l -> LiveBubble(l) }
+        ctl.message?.let {
+            Text(
+                it, color = SaathiColors.Amber, fontSize = 16.sp, lineHeight = 22.sp,
+                modifier = Modifier.fillMaxWidth().clip(SaathiShapes.Small).background(SaathiColors.AmberBg).padding(12.dp),
+            )
+        }
+
+        LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(ctl.lines) { l ->
+                if (l.fromMe) Text(l.text, color = SaathiColors.Muted, fontSize = 16.sp, lineHeight = 23.sp)
+                else Text(l.text, color = SaathiColors.Text, fontSize = 21.sp, lineHeight = 30.sp)
+            }
             ctl.card?.let { c ->
                 item {
                     ConfirmCard(
@@ -140,30 +140,20 @@ fun LiveScreen(vm: AppViewModel) {
         }
 
         if (ctl.active) {
-            OutlineBigButton(
-                if (ctl.noiseFilter) "Noise filter: ON (tap to turn off)" else "Noise filter: OFF (tap to turn on)",
-                Modifier.fillMaxWidth(),
-            ) { ctl.noiseFilter = !ctl.noiseFilter }
-            OutlineBigButton("End call", Modifier.fillMaxWidth()) { ctl.stop() }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { ctl.noiseFilter = !ctl.noiseFilter },
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(S.NOISE_FILTER.text(lang), color = SaathiColors.Muted, fontSize = 17.sp)
+                Text(
+                    (if (ctl.noiseFilter) S.ON else S.OFF).text(lang),
+                    color = if (ctl.noiseFilter) SaathiColors.Green else SaathiColors.Muted, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                )
+            }
+            OutlineBigButton(S.END_CALL.text(lang), Modifier.fillMaxWidth()) { ctl.stop() }
         } else {
-            BigButton("Start again", Modifier.fillMaxWidth()) { scope.launch { ctl.start() } }
-            OutlineBigButton("Use the normal Talk screen", Modifier.fillMaxWidth()) { vm.screen = AppViewModel.Screen.TALK }
+            BigButton(S.START_AGAIN.text(lang), Modifier.fillMaxWidth()) { scope.launch { ctl.start() } }
+            OutlineBigButton(S.USE_TYPED.text(lang), Modifier.fillMaxWidth()) { vm.screen = AppViewModel.Screen.TALK }
         }
-    }
-}
-
-@Composable
-private fun LiveBubble(l: LiveController.Line) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (l.fromMe) Alignment.CenterEnd else Alignment.CenterStart) {
-        Text(
-            l.text, color = SaathiColors.Text, fontSize = 20.sp, lineHeight = 28.sp,
-            modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .clip(RoundedCornerShape(22.dp))
-                .background(if (l.fromMe) SaathiColors.GreenDeep else SaathiColors.Surface)
-                .border(1.dp, if (l.fromMe) SaathiColors.GreenLine else SaathiColors.Border, RoundedCornerShape(22.dp))
-                .padding(horizontal = 16.dp, vertical = 13.dp),
-            maxLines = 12,
-        )
     }
 }

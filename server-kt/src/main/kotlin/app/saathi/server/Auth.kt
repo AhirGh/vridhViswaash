@@ -23,6 +23,12 @@ class FirebaseTokenVerifier(private val auth: FirebaseAuth) : TokenVerifier {
 
 val AuthUserKey = AttributeKey<AuthUser>("saathi.authUser")
 
+/** A new person starts with the demo data. Show their own Google name instead of the demo name, once. */
+fun personalise(store: Store, user: AuthUser) {
+    val name = user.name?.trim()?.takeIf { it.isNotEmpty() } ?: return
+    if (store.read().elder.name == "Kamala Roy" && name != "Kamala Roy") store.update { it.elder.name = name.take(60) }
+}
+
 /**
  * One [Store] per signed-in user, opened on first use. [default] is used when login is off,
  * and by the family web page when no user is chosen for it.

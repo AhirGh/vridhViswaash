@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -65,9 +66,10 @@ fun SosButton(lang: Lang, contacts: List<Contact>, api: SaathiApi) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .clip(RoundedCornerShape(34.dp))
-            .background(SaathiColors.Amber)
+            .heightIn(min = 64.dp)
+            .clip(SaathiShapes.Pill)
+            .background(SaathiColors.AmberBg)
+            .border(1.5.dp, SaathiColors.AmberLine, SaathiShapes.Pill)
             .pointerInput(contacts) {
                 awaitEachGesture {
                     awaitFirstDown()
@@ -93,13 +95,14 @@ fun SosButton(lang: Lang, contacts: List<Contact>, api: SaathiApi) {
             Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(progress.value)
-                .background(Color(0xFFFF8A3D))
+                .background(SaathiColors.Amber.copy(alpha = 0.35f))
                 .align(Alignment.CenterStart),
         )
         Text(
             text = (if (holding) S.SOS_KEEP else S.SOS_HOLD).text(lang),
-            color = SaathiColors.InkOnAmber,
-            fontSize = 20.sp,
+            color = SaathiColors.Amber,
+            fontSize = 19.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             modifier = Modifier.padding(vertical = 20.dp),
         )
     }

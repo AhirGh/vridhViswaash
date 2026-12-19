@@ -25,6 +25,9 @@ object Auth {
     fun email(context: Context): String? =
         if (available(context)) FirebaseAuth.getInstance().currentUser?.email else null
 
+    fun name(context: Context): String? =
+        if (available(context)) FirebaseAuth.getInstance().currentUser?.displayName else null
+
     /** The login token to send to the server (Firebase refreshes it when it is about to expire), or null when signed out. */
     suspend fun idToken(context: Context): String? {
         if (!available(context)) return null

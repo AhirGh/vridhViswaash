@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -148,12 +150,7 @@ fun TalkScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(S.TALK_TITLE.text(lang), color = SaathiColors.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "✕", color = SaathiColors.Text, fontSize = 22.sp,
-                modifier = Modifier.size(48.dp).clip(CircleShape).border(1.dp, SaathiColors.Border2, CircleShape)
-                    .clickable { vm.screen = AppViewModel.Screen.HOME }.padding(top = 10.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            RoundIconButton(androidx.compose.material.icons.Icons.Outlined.Close, S.CLOSE.text(lang)) { vm.screen = AppViewModel.Screen.HOME }
         }
         Text(statusText.text(lang), color = SaathiColors.Muted, fontSize = 16.sp, modifier = Modifier.fillMaxWidth(),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -197,7 +194,7 @@ fun TalkScreen(vm: AppViewModel) {
                     .background(if (status == Status.LISTENING) SaathiColors.GreenMid else SaathiColors.Green)
                     .clickable { if (status == Status.LISTENING) { speech.stopListening(); status = Status.IDLE } else startListening() },
                 contentAlignment = Alignment.Center,
-            ) { Text("🎤", fontSize = 36.sp) }
+            ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Mic, contentDescription = S.TAP_MIC.text(lang), tint = SaathiColors.InkOnGreen, modifier = Modifier.size(40.dp)) }
             OutlinedTextField(
                 value = typed, onValueChange = { typed = it },
                 placeholder = { Text(S.TYPE_HERE.text(lang)) },

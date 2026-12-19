@@ -120,8 +120,10 @@ fun Application.saathiModule(
     }
 
     /** The caller's own store (the shared one when login is off). */
-    fun storeOf(call: ApplicationCall): Store =
-        call.attributes.getOrNull(AuthUserKey)?.let { stores.forUser(it.uid) } ?: stores.default
+    fun storeOf(call: ApplicationCall): Store {
+        val user = call.attributes.getOrNull(AuthUserKey) ?: return stores.default
+        return stores.forUser(user.uid).also { personalise(it, user) }
+    }
 
     fun familyStore(): Store = familyUid?.let { stores.forUser(it) } ?: stores.default
 

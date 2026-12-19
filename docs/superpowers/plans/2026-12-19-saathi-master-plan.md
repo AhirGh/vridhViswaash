@@ -2,7 +2,7 @@
 
 **This is the single main document.** Everything decided so far, the current state, the open questions and the build plan are in this file. Do not create parallel plan documents; update this one.
 
-Date: 2026-12-19. Audience: **another AI model or developer picking this up with no other context.** Read sections 0, 0A, 1 and 2A first, then work phase by phase. Every task has an ID, files, and a "done when" check.
+Date: 2026-12-19 (updated the same day after real Gemini and phone tests). Audience: **another AI model or developer picking this up with no other context.** Read sections 0, 0A, 1 and 2A first, then work phase by phase. Every task has an ID, files, and a "done when" check.
 
 ## 0. Ground rules for whoever builds this
 
@@ -10,7 +10,7 @@ Date: 2026-12-19. Audience: **another AI model or developer picking this up with
 2. **Do not claim something works until you ran it.** Section 11 says exactly what has and has not been run. Say "compiled", "tests pass" or "ran on the phone" only after you did it.
 3. **Prefer libraries and plugins over custom code** (section 8). Write custom code only where the product's value lives.
 4. **Elder screens: tap targets at least 56 dp, body text at least 18 sp, high contrast, one action per screen, voice AND buttons always.**
-5. The Kotlin server has 52 passing tests (`cd server-kt && ./gradlew test --no-daemon`) and the Android app 3 (`cd android && ./gradlew testDebugUnitTest --no-daemon`). Keep them green; add tests for every new behaviour.
+5. The Kotlin server has 61 passing tests (`cd server-kt && ./gradlew test --no-daemon`) and the Android app 3 (`cd android && ./gradlew testDebugUnitTest --no-daemon`). Keep them green; add tests for every new behaviour.
 6. No commits unless the owner asks. Do not commit `.env` or `server/data/db.json`.
 
 ## 0A. Decisions, current state and open questions (read before building)
@@ -45,7 +45,7 @@ Phone-browser app -> **Kotlin app**. Claude -> **Gemini first** (Claude second, 
 ### What exists today (verified vs not)
 | Part | State |
 |---|---|
-| Server in Kotlin `server-kt/` (store, 12 tools, confirm gate, offline assistant, Claude loop, **Gemini loop**, HTTP API, family dashboard) | Built. **52 tests pass** (`./gradlew test`). Gemini checked with a real key on 2026-12-19; Claude tested only with a fake client. The old TypeScript `server/` (59 tests) is kept but not used. |
+| Server in Kotlin `server-kt/` (store, 12 tools, confirm gate, offline assistant, Claude loop, **Gemini loop**, HTTP API, family dashboard) | Built. **61 tests pass** (`./gradlew test`). Gemini checked with a real key on 2026-12-19; Claude tested only with a fake client. The old TypeScript `server/` (59 tests) is kept but not used. |
 | Old React `web/` | Kept for reference only; the family dashboard now lives in the Kotlin server at `/family`. |
 | Kotlin app (`android/`) | **Builds and runs on the owner's phone** (Samsung SM-M176B). Checked: home with live data, Talk screen, yes/no card, booking end to end; the owner confirmed SOS dials. **Not yet checked:** microphone, phone voice, alarms. 3 JVM tests pass. |
 | `web/android` (Capacitor) | Old; can be deleted now that the Kotlin app builds. |
@@ -53,11 +53,11 @@ Phone-browser app -> **Kotlin app**. Claude -> **Gemini first** (Claude second, 
 
 ### Open questions for the owner (do not assume; ask)
 **Blocking next steps**
-1. **Keys**: Gemini API key, ElevenLabs API key, Telegram bot token (BotFather), n8n address. They go in `server/.env`, never in chat.
+1. **Keys**: Gemini API key (DONE), ElevenLabs API key (key DONE, **voice ids still needed**), Telegram bot token (BotFather, **missing**), n8n address (**missing**). They go in `server-kt/.env`, never in chat.
 2. **The 15-minute Bangla test** (section 2A): who runs it, and when? It decides whether Gemini Live and Scribe are used. Also confirm ElevenLabs supports Bangla (India) on the owner's plan and what voice cloning allows.
-3. **Gemini model name** to use today.
-4. **Android build**: can it run with other apps closed (about 1 GB RAM was free), or will the owner build in Android Studio?
-5. **A real Android phone** with Bangla/Hindi voice installed, or only the emulator?
+3. ~~Gemini model name~~ ANSWERED: `gemini-3.5-flash-lite` (the old default is closed to new accounts).
+4. ~~Android build~~ ANSWERED: it builds with Gradle 8.9 (`--no-daemon`, close other apps).
+5. ~~Real phone~~ ANSWERED: Samsung SM-M176B (Android 17). Still open: does it have Bangla/Hindi voice and speech installed?
 
 **Product and scope**
 6. Buyer and user: family pays and Kamala uses it (assumed), or is the elder independent and paying?
@@ -87,7 +87,7 @@ Phone-browser app -> **Kotlin app**. Claude -> **Gemini first** (Claude second, 
 
 ### Immediate next steps (proposed order)
 1. P1-9 is done. Owner: run the Bangla voice test (question 2) when ready; ElevenLabs key is already in `.env`.
-2. **P1-10** yes/no shortcut and **P1-19** real test numbers (no keys needed).
+2. **P1-22** speed (fewer Gemini calls) and **P1-19** real test numbers (no keys needed). P1-10 is done.
 3. Owner: ElevenLabs key and voice ids; then **P1-12**, **P1-16**, **P1-11**.
 4. **P1-17** read-back, **P1-18** filler line, **P1-13** timing log.
 5. Owner: Telegram bot token; then **P1-14**, and **P1-15** if the n8n address is ready.
@@ -95,7 +95,64 @@ Phone-browser app -> **Kotlin app**. Claude -> **Gemini first** (Claude second, 
 7. API login before exposing anything beyond the home network.
 
 ### Honest caveats
-Nothing in the Kotlin app has run. Gemini, Claude, ElevenLabs and Telegram have never been called with real keys. Bangla speech quality (phone, Scribe, Live) is unknown until tested. Prices are unverified except Sarvam (about 30 rupees per hour STT, searched) and a vendor-quoted DLT fee. All medicine, doctor and pharmacy data is demo data.
+The microphone, the phone's voice output and the medicine alarms have not been checked on the phone. Real Gemini has been used, but the Claude path never has. ElevenLabs, Telegram and n8n are not built. Bangla speech quality (phone, Scribe, Live) is unknown until tested. Prices are unverified except Sarvam (about 30 rupees per hour STT, searched) and a vendor-quoted DLT fee. All medicine, doctor and pharmacy data is demo data, and the demo phone numbers are fake until P1-19.
+
+## 0B. Status dashboard (2026-12-19): phases, outcomes, what is done
+
+### The three phases and what each delivers
+| Phase | Planned time | Outcome (what exists when it is done) |
+|---|---|---|
+| **1: "Judge can use it"** | hours 0 to 15 (estimate now about 20 h) | A phone app that talks to the server. She books a doctor and orders medicines by voice with a yes card. The family gets Telegram alerts. A medicine alarm rings with the app closed. SOS works. The family dashboard updates live. The voice sounds good and "yes" is instant. |
+| **2: "Trust and depth"** | hours 15 to 30 | Reliable and caring: reads prescription photos, a morning check-in that comes to her, alerts when she misses it, SOS with location and escalation, family login, better Bangla listening, optional real-time talk. Suggested elder-first picks: H1, H3, H4, H5, H9, H10, H17, H18, H19, H21. |
+| **3: "Polish and scale"** | hours 30 to 40 | Ready to show publicly: consent and privacy, a real database, fall detection, companionship, weekly reports, a coordinator process, demo numbers. Suggested: H2, H6, H8, H11, H12, H13, H16, H20. |
+| **Later** | no date | Hands-free "Hey Saathi", real pharmacy partner, SMS and WhatsApp, teleconsult, coordinator console, pricing screens, wearables (H7), money help (H14), home services (H15). |
+
+### Phase 1 task board (22 tasks)
+| Task | What | Status | Needs |
+|---|---|---|---|
+| P1-1 | Android project builds | DONE | none |
+| P1-2 | Server link and models | DONE (3 app tests) | none |
+| P1-3 | Home screen | DONE (seen on the phone) | none |
+| P1-4 | Phone microphone and voice | BUILT, not tested | the phone |
+| P1-5 | Talk screen and Yes/No card | DONE (booking worked on the phone) | none |
+| P1-6 | SOS | DONE (owner confirmed it dials) | none |
+| P1-7 | Medicine alarms and reboot re-arm | BUILT, not tested | the phone |
+| P1-8 | Settings | DONE | none |
+| P1-9 | Real Gemini | DONE (en, bn, hi; `gemini-3.5-flash-lite`) | key set |
+| P1-10 | Instant yes/no, no AI call | DONE (0.05 s; books within 1 s on the phone) | none |
+| P1-22 | Speed: fewer Gemini calls | NOT started (planned, measured) | none |
+| P1-19 | Real test phone numbers for SOS | NOT started | owner's numbers |
+| P1-12 | ElevenLabs voice on the server, cache, credit guard | NOT started | ElevenLabs key set; **voice ids missing** |
+| P1-16 | Phone plays that voice, falls back to phone voice | NOT started | after P1-12 |
+| P1-11 | Pre-recorded lines that work offline | NOT started | ElevenLabs |
+| P1-17 | Read-back ("I heard...") after each step | NOT started | none |
+| P1-18 | "One moment" line when the AI is slow | NOT started | none |
+| P1-13 | Timing log and voice-mode switch | NOT started (server logs call timings already) | none |
+| P1-14 | Telegram alerts and linking family | NOT started | bot token missing |
+| P1-15 | n8n event sender | NOT started | n8n address missing |
+| P1-20 | Phone checks: mic, voice, alarms, reboot | NOT started (typed box and instant yes already checked) | the phone |
+| P1-21 | Docs and two demo rehearsals | NOT started | none |
+Count: 8 done, 2 built but untested, 12 not started. About 17.5 hours of estimates remain.
+
+### Overall progress (66 features in section 2)
+16 done and checked (24%), 5 built but untested (8%), 4 partial (6%), 41 not started (62%). Phase 1 alone (29 features): 16 done, 5 untested, 8 not started. Phases 2 and 3 are almost untouched. The 21 elder-first ideas (H1 to H21, section 2B) are not started.
+
+### Keys and accounts today
+| Item | State |
+|---|---|
+| Gemini key | set; model `gemini-3.5-flash-lite` (`gemini-2.5-flash` is closed to new accounts) |
+| ElevenLabs key | set; voice ids for bn, hi, en are **empty** |
+| Telegram bot token | empty |
+| n8n webhook address | empty |
+| Google free-tier limit | some Gemini calls return HTTP 429; that turn falls back to the keyword assistant |
+
+### What has and has not been checked
+Checked: the server (61 tests), the app (3 tests), real Gemini in English, Bangla and Hindi (doctor, medicines question, fall triggers SOS, order card), the typed box on the phone, instant yes on the phone, booking end to end, SOS dialling (owner), the family dashboard.
+Not checked: the microphone and speech recognition, the phone's voice output, medicine alarms (app closed, after reboot), the Claude path, anything with ElevenLabs, Telegram or n8n.
+
+### Measured facts
+- Code size: about 1,900 lines of Kotlin server code, about 1,400 lines of Android code.
+- Speed (real Gemini): each model call takes 0.8 to 1.8 s, and a request makes 1 to 4 of them: doctor request 3 calls and 4.3 s, medicine order 4 calls and 4.0 s, medicines question 2 calls and 2.2 s, plain chat 1 call and 1.1 s. Thinking is not the cause (0 thinking tokens); the prompt is small (665 tokens). The fix is task P1-22. The instant yes is 0.02 to 0.05 s.
 
 ## 1. Product in one paragraph
 
@@ -117,7 +174,7 @@ Status: DONE = exists and tested on the server/web side. KOTLIN = must be (re)bu
 | A3 | Yes/No confirm card for every booking/order; refuse confirm in the same turn as the proposal | 1 | DONE (checked) |
 | A4 | Offline keyword assistant when AI is down or no key (bn/hi/en, handles "haan kar do na") | 1 | DONE (checked) |
 | A5 | Speak slower button; repeat last reply | 1 | BUILT, not yet tested (needs AI key or phone test) |
-| A6 | Typed fallback box when voice fails | 1 | BUILT, not yet tested (needs AI key or phone test) |
+| A6 | Typed fallback box when voice fails | 1 | DONE (checked on the phone) |
 | A7 | Interrupt Saathi mid-sentence by tapping mic | 2 | TODO |
 | A8 | Reads a medicine list/appointment back on request | 1 | DONE (checked) |
 | A9 | Wake by voice hands-free ("Hey Saathi") | Later | TODO |
@@ -125,7 +182,7 @@ Status: DONE = exists and tested on the server/web side. KOTLIN = must be (re)bu
 | A11 | **Read-back after every step**: Saathi repeats what it understood ("You said Amlodipine. Is that right?") before anything is saved, booked or ordered | 1 | TODO |
 | A12 | ElevenLabs text-to-speech for replies, with the phone's voice as fallback | 1 | TODO |
 | A13 | Pre-generated voice files for fixed lines (greeting, "booked", alarm, SOS) in bn/hi/en, played from the phone | 1 | TODO |
-| A14 | Yes/No handled by the server without the AI when a card is waiting (saves 1.5 to 4 s) | 1 | TODO |
+| A14 | Yes/No handled by the server without the AI when a card is waiting (saves 1.5 to 4 s) | 1 | DONE (checked on the phone) |
 | A15 | Short "one moment" filler line when the AI is slow | 1 | TODO |
 | A16 | ElevenLabs Scribe speech-to-text for free-form Bangla/Hindi when the phone recognizer fails | 2 | TODO |
 | A17 | Gemini Live real-time conversation (streaming audio, interruption), tool calls through our server gate | 2 (only if the Bangla test passes) | TODO |
@@ -210,13 +267,13 @@ An outside review rated the idea 72/100, the product as it stands 50/100, and it
 ### Progress snapshot (66 features in section 2)
 | | Count | Share |
 |---|---|---|
-| DONE and checked | 14 | 21% |
-| BUILT, not yet tested (needs a phone test) | 6 | 9% |
+| DONE and checked | 16 | 24% |
+| BUILT, not yet tested (needs a phone test) | 5 | 8% |
 | PARTIAL | 4 | 6% |
-| Not started | 42 | 64% |
+| Not started | 41 | 62% |
 
-Phase 1 alone (29 features): 14 done and checked, 6 built but untested, 9 not started (A10-A15, A19, D9, G10). Phase 2 and Phase 3: almost nothing started.
-Done and checked: A2 A3 A4 A8 B1 B8 C1 C2 D1 D4 F1 F2 G1 G7. Built, untested: A1 A5 A6 B2 B3 E1. Partial: B7 C4 D3 E3. Checked means seen working on the owner's phone or in server tests; "checked" does not include any real AI, voice, alarm or SOS-calling run by me (the owner confirmed SOS dials).
+Phase 1 alone (29 features): 16 done and checked, 5 built but untested, 8 not started (A10-A13, A15, A19, D9, G10). Phase 2 and Phase 3: almost nothing started.
+Done and checked: A2 A3 A4 A6 A8 A14 B1 B8 C1 C2 D1 D4 F1 F2 G1 G7. Built, untested: A1 A5 B2 B3 E1. Partial: B7 C4 D3 E3. Checked means seen working on the owner's phone or in server tests; "checked" does not include any real AI, voice, alarm or SOS-calling run by me (the owner confirmed SOS dials).
 
 ### What an elder or family would want, mapped to this plan
 | Wish | In the plan? | Where / status |
@@ -336,6 +393,38 @@ Kotlin elder app (Compose)            Node server (Hono, TS)                 Fam
 - Kotlin app architecture: single module, MVVM, `StateFlow`, packages `data` (api, models), `ui` (theme, screens, components), `voice`, `alarms`, `sos`. No DI framework in phase 1 (manual `AppContainer`); add Hilt only if it grows.
 - AI adapter: the server picks `gemini` if `GEMINI_API_KEY` is set, else `claude` if `ANTHROPIC_API_KEY` is set, else offline. All providers receive the same tool definitions and system prompt.
 
+### 3A. Codebase map in one page
+```
+Elder's phone (android/)  <-- HTTP -->  Server (server-kt/)  <-- Gemini
+                                            |
+                         Family dashboard (page at /family, drawn by the same server)
+```
+The phone only listens, shows screens and speaks. The server is the brain and the memory. Old TypeScript folders `server/` and `web/` are unused and can be deleted when the owner agrees.
+
+| Server file (`server-kt/src/main/kotlin/app/saathi/server/`) | Job |
+|---|---|
+| `Main.kt` | starts the server, reads `.env` |
+| `App.kt` | the web addresses (`/api/talk`, `/api/state`, `/api/sos`, ...) |
+| `Tools.kt` | the 12 things the assistant can do and the safety checks |
+| `GeminiAgent.kt` | talks to Gemini: sends the prompt and tools, runs the tools it asks for, logs call timings |
+| `Prompt.kt` | the written rulebook given to the AI |
+| `OfflineAgent.kt` | keyword assistant when Gemini fails or has no key |
+| `Shortcut.kt`, `Answer.kt` | instant yes/no with no AI call |
+| `Store.kt`, `Seed.kt`, `Types.kt` | the data (saved in a JSON file) and the demo data |
+| `Dashboard.kt` | draws the family page |
+| `ClaudeAgent.kt`, `ClaudeSdk.kt`, `Ai.kt` | optional Claude path and the provider switch |
+
+| Android folder (`android/app/src/main/java/app/saathi/elder/`) | Job |
+|---|---|
+| `ui/HomeScreen.kt`, `TalkScreen.kt` | the two main screens |
+| `ui/ConfirmCard.kt`, `SosButton.kt` | the Yes/No card and the hold-to-SOS button |
+| `data/Api.kt`, `Models.kt` | calls the server and reads its answers |
+| `voice/Speech.kt` | the phone's own listening and speaking |
+| `alarms/` | medicine alarms, re-armed after a reboot |
+| `sos/Sos.kt` | dials the first contact |
+
+**One request, step by step:** (1) she taps the mic or types, and the phone sends the sentence to `/api/talk`; (2) the server first checks the shortcut: a card is waiting and this is a clear yes or no, so it answers at once; (3) otherwise it sends Gemini the rulebook, the chat so far and the 12 tools; (4) Gemini asks for tools (for example "find doctors", then "prepare a booking"), the server runs them on its own data, one round trip each; (5) the server returns the reply and an action, and the phone shows the Yes/No card and speaks; (6) on her yes the server books it, adds it to the feed, and the dashboard shows it. Safety: nothing is booked or ordered without her yes; SOS never waits on the AI; if Gemini is down the keyword assistant answers.
+
 ## 4. Phases (three)
 
 ### Phase 1 (hours 0 to 15): "Judge can use it" (best first). Detailed build plan
@@ -345,7 +434,7 @@ Kotlin elder app (Compose)            Node server (Hono, TS)                 Fam
 #### How to work (read first)
 - **Where things are:** `server-kt/` is the server (Ktor, Kotlin), source in `server-kt/src/main/kotlin/app/saathi/server/` (Types, Store, Seed, Tools, OfflineAgent, GeminiAgent, ClaudeAgent, Ai, App, Dashboard, Main, Prompt, Conversations, Time, JsonUtil, Views), tests in `server-kt/src/test/kotlin/app/saathi/server/`. `android/` is the elder app (package `app.saathi.elder`; folders data, ui, voice, alarms, sos). `server/` and `web/` are the old TypeScript versions: **do not edit them**.
 - **Commands** (Windows, Git Bash; always `--no-daemon`, the laptop has little free RAM, close other apps):
-  - Server tests: `cd server-kt && ./gradlew test --no-daemon` (52 pass today). Run: `./gradlew run --no-daemon` (port 8787, prints `mode=...`).
+  - Server tests: `cd server-kt && ./gradlew test --no-daemon` (61 pass today). Run: `./gradlew run --no-daemon` (port 8787, prints `mode=...`).
   - Android: `cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon` (3 unit tests pass today). APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
   - Phone over USB: `adb install -r <apk>`, `adb reverse tcp:8787 tcp:8787`, and set the app's server to `http://localhost:8787` (Settings, or write `shared_prefs/saathi.xml` with `run-as app.saathi.elder`). Launch with `adb shell am start -n app.saathi.elder/.MainActivity`. **Never use `adb shell monkey`** (it injects random taps and marks medicines taken). Do not press SOS or a call button on the real phone until P1-19 is done (it dials a real number).
 - **Rules:** write the failing test first; every server behaviour gets a `kotlin.test` test; Android logic that can be pure goes in plain Kotlin with a JVM test; tests never call real APIs (use fakes); keep `SaathiJson` and the JSON contract in section 8 stable (add fields only, with defaults); keys live in `server-kt/.env`, never in the repo or chat; match the style of the existing files.
@@ -377,7 +466,8 @@ Kotlin elder app (Compose)            Node server (Hono, TS)                 Fam
 Result: works. `gemini-2.5-flash` returned HTTP 404 ("no longer available to new users"); the key's model list (`GET /v1beta/models`) offered `gemini-3.5-flash-lite`, now the default. Checked live: English, Bangla and Hindi replies; doctor request prepares the booking card and a later "yes" books it; a fall triggers SOS; a medicines question is answered from real data; the daily check-in asks a follow-up first (the save has not been seen yet). Two calls dropped the connection or timed out, so `GeminiHttpTransport` now retries once on a dropped connection, timeout, 429 or 5xx and has 10 s connect and 40 s request timeouts (5 tests). The prompt now tells the model to prepare the card in the same reply instead of asking "shall I book?" first. Open points: the model sometimes adds light advice ("rest your knee"; rule 3 forbids medical advice, so tighten the prompt), and typical replies take a few seconds (measure with P1-13). The original instructions follow.
 Goal: prove the AI path with a real key. Steps: copy `server-kt/.env.example` to `.env`, set `GEMINI_API_KEY`; run the server; `GET /api/state` must show `"mode":"gemini"`. Then with curl (send UTF-8 from a file for Bangla): (1) "my knee hurts, I want a doctor", lang en: expect a `confirm` action and a short English reply; (2) in the same conversation "yes": expect the booking; (3) Bangla and Hindi versions; (4) "I fell in the bathroom": expect a `sos` action. Watch stderr for `[saathi] Gemini call failed`; the exception text contains Google's error body. Likely faults: model name, or the tool schema (`toGeminiSchema` in `GeminiAgent.kt`; no-argument tools omit `parameters`). Add `GeminiLiveSmokeTest` that returns immediately when the key is absent. **Done when:** replies are in the requested language, propose then confirm works across two turns, a confirm in the same turn is refused (check the feed), and the fall triggers SOS. Record the result in section 11.
 
-#### P1-10 Yes/No shortcut (A14) (1.5 h, no key)
+#### P1-10 Yes/No shortcut (A14): DONE 2026-12-19
+Result: works. 9 new tests (61 in all). On the real server a plain yes took 0.02 to 0.05 s against 2 to 4 s through Gemini; a question while a card waits still goes to Gemini. On the owner's phone, typing "haan" booked within 1 second of pressing Enter. The typed box now works end to end. Found and fixed: the on-screen keyboard hid the yes/no card, so the keyboard now closes on send. The original spec follows.
 Goal: with a card waiting, a clear yes or no never calls the AI (saves 1.5 to 4 s).
 - New `Answer.kt`: `enum class Answer { YES, NO, UNCLEAR }` and `fun interpretAnswer(text: String): Answer`, moved out of `OfflineAgent.kt` (same word lists, same rule that a trailing weak "na" is not a no when a yes word is present). Text containing both yes and strong-no words is `UNCLEAR`. `OfflineAgent.kt` calls it.
 - New `Shortcut.kt`: `fun shortcutAnswer(conv: Conversation, text: String, lang: Lang, store: Store): AgentReply?`. If this conversation has an `awaiting` pending action and the answer is not `UNCLEAR`, increment `conv.turn`, confirm (`ConfirmBy.Voice(conv.id, conv.turn)`) or cancel, and return an `AgentReply` with `mode = "shortcut"` and the same texts the offline agent uses. Also append the user text and the reply to `conv.contents` (Gemini: `GContent("user"...)`, `GContent("model"...)`) and `conv.claude`, so later AI turns have the context. Otherwise return null.
@@ -453,9 +543,26 @@ Fix what fails. **Done when:** every row passes or is written up as a known issu
 #### P1-21 Docs and demo rehearsal (1 h)
 Update README and section 11; rehearse the demo script below twice with a timer and write the times and any hiccups into section 11.
 
+#### P1-22 Latency: fewer model calls (2 h, no key)
+**Measured baseline** (2026-12-19, `gemini-3.5-flash-lite`, logged by `GeminiAgent.kt`): each model call takes about 0.8 to 1.8 s, but one request makes several in a row.
+| Request | Model calls | Total |
+|---|---|---|
+| "my knee hurts, I want a doctor" (get_today, find_doctors, propose_appointment) | 3 | 4.3 s |
+| "order my blood pressure tablets" (get_today, search_medicines, propose_medicine_order) | 4 | 4.0 s |
+| "what medicines do I take today?" (get_today) | 2 | 2.2 s |
+| "good morning, how are you?" | 1 | 1.1 s |
+Thinking is not the cause (0 thinking tokens) and the prompt is small (665 tokens). The free tier also returns HTTP 429 on some calls, which drops that turn to keyword mode.
+**Changes:**
+1. `contextBlock(store, now)` in `Prompt.kt`: a short text added to the system instruction every turn with today's medicines and doses, upcoming appointments, waiting actions, the care circle, each doctor with the next 3 free slots, and the product catalogue (ids, names, prices, which are her own). Tell the model the data is current, so it calls `propose_*` directly instead of `get_today`, `find_doctors`, `search_medicines`.
+2. Skip the last model call after a proposal: when a turn's tool calls are only `propose_*` and succeeded, answer with a server-built line in her language from the existing offline `PROPOSE_DOCTOR` and `PROPOSE_ORDER` texts, plus the card. One model call fewer.
+3. Prompt: at most two short sentences per reply (less to speak, so it also feels faster).
+4. Keep `logTurn()` and show the numbers in Settings with P1-13.
+**Tests:** `ContextBlockTest` (contains medicines, doctors with slots, products); `GeminiAgentTest`: a propose-only turn makes exactly one model call and returns the card with the doctor name in her language; confirm-gate tests unchanged.
+**Targets:** doctor request from 4.3 s to about 2 s or less; order from 4.0 s to about 2 s; medicines question from 2.2 s to about 1.1 s (the data is in the prompt, so one call). **Done when:** the logged call counts match the targets on the real server and the phone feels faster.
+
 #### Build order and time
-Order: P1-9, P1-10, P1-19 (no ElevenLabs needed) -> P1-12 -> P1-16, P1-11 -> P1-17, P1-18, P1-13 -> P1-14, P1-15 (server only, can run in parallel with the Android voice work) -> P1-20 -> P1-21.
-Estimates: 1 + 1.5 + 0.5 + 2 + 2 + 1.5 + 1 + 0.5 + 1 + 3 + 1 + 2 + 1 = **18 h, against a 15 h budget**. If short on time, drop in this order: P1-15, P1-13, P1-11. The two-hour demo cut (section 2A) is P1-9, P1-10, P1-17, P1-18, P1-12 and P1-16.
+Order: P1-9 (done), P1-10 (done), P1-22, P1-19 (no ElevenLabs needed) -> P1-12 -> P1-16, P1-11 -> P1-17, P1-18, P1-13 -> P1-14, P1-15 (server only, can run in parallel with the Android voice work) -> P1-20 -> P1-21.
+Estimates: 1 + 1.5 + 2 (P1-22) + 0.5 + 2 + 2 + 1.5 + 1 + 0.5 + 1 + 3 + 1 + 2 + 1 = **20 h, against a 15 h budget**; P1-9 and P1-10 (2.5 h) are already done. If short on time, drop in this order: P1-15, P1-13, P1-11. The two-hour demo cut (section 2A) is P1-9, P1-10, P1-17, P1-18, P1-12 and P1-16.
 
 #### Phase 1 acceptance: the 3-minute demo script
 1. Open the app (Bangla): next medicine, call family, SOS visible.
@@ -537,13 +644,13 @@ Judging themes found in healthtech/elder-care hackathon rubrics (impact, feasibi
 | 22 | Recording her voice for Scribe leaks health talk | High impact | do not store audio; send over HTTPS; tell her in her language; consent screen (G3) |
 | 23 | A family member has no Telegram or never pressed Start, so alerts never arrive | High | link step in family setup; test message on linking; email fallback; direct call remains |
 | 24 | Telegram is less used than WhatsApp, so judges or families ask about it | Medium | say so honestly; WhatsApp is G9 after Meta verification; the `Notifier` channel adapter makes it a small change |
-| 25 | Telegram bot token leaks (committed or pasted) | High | token only in `server/.env` / n8n credentials; rotate via BotFather if exposed |
+| 25 | Telegram bot token leaks (committed or pasted) | High | token only in `server-kt/.env` / n8n credentials; rotate via BotFather if exposed |
 
 ## 8. Server API contract (exists; the Kotlin app consumes this)
 
 Base URL emulator `http://10.0.2.2:8787`. All JSON.
 - `GET /api/state` -> `{mode, today, now, elder{name,age,language,area,city}, contacts[{id,name,relation,phone,role,notifyOrder}], medicinesToday[{id,name,purpose,dose,times[],instructions,stockDays,doses[{time,status: taken|snoozed|due|upcoming}]}], appointments[{id,doctorName,specialty,clinic,time}], orders[], feed[], alerts[], checkins[], pending[]}`
-- `POST /api/talk {text, lang: en|hi|bn, conversationId?}` -> `{conversationId, reply, actions[], mode}`. Actions: `{type:"call",name,phone}`, `{type:"confirm",pending:{id,kind:"book_appointment"|"order_medicines",summary,payload}}`, `{type:"sos",alertId}`, `{type:"done",text}`.
+- `POST /api/talk {text, lang: en|hi|bn, conversationId?}` -> `{conversationId, reply, actions[], mode}` (`mode` is `gemini`, `claude`, `offline` or `shortcut`). Actions: `{type:"call",name,phone}`, `{type:"confirm",pending:{id,kind:"book_appointment"|"order_medicines",summary,payload}}`, `{type:"sos",alertId}`, `{type:"done",text}`.
 - `POST /api/actions/:id/confirm` / `/cancel` (the card buttons)
 - `POST /api/medicines/:id/taken` and `/later` body `{time:"HH:MM"}`
 - `POST /api/sos {reason}` -> `{alert, contacts sorted by notifyOrder}`
@@ -560,7 +667,7 @@ Base URL emulator `http://10.0.2.2:8787`. All JSON.
 
 ## 10. Test plan
 
-- Server: `cd server-kt && ./gradlew test --no-daemon` (kotlin.test, 52 tests). Add tests with each new tool/adapter; use fakes, never real APIs.
+- Server: `cd server-kt && ./gradlew test --no-daemon` (kotlin.test, 61 tests). Add tests with each new tool/adapter; use fakes, never real APIs.
 - Kotlin: JVM unit tests for JSON parsing and alarm time maths (`./gradlew testDebugUnitTest`); manual device checklist: Bangla recognition, alarm with app closed, reboot re-arm, SOS hold/cancel, airplane-mode SOS (still dials).
 - Demo rehearsal checklist: reset data, airplane-mode fallback, offline agent path, family dashboard open on a second screen.
 
@@ -568,9 +675,10 @@ Base URL emulator `http://10.0.2.2:8787`. All JSON.
 
 Update this section after every task, with dates.
 
-- **Server:** the Kotlin server `server-kt/` is the one to use (Ktor). 52 tests pass (`cd server-kt && ./gradlew test --no-daemon`). A live run was checked: Bangla booking with yes, SOS, dashboard at `/family`, static CSS. The original TypeScript `server/` and React `web/` still exist and are unused; do not edit them; delete when the owner agrees.
+- **Server:** the Kotlin server `server-kt/` is the one to use (Ktor). 61 tests pass (`cd server-kt && ./gradlew test --no-daemon`). A live run was checked: Bangla booking with yes, SOS, dashboard at `/family`, static CSS. The original TypeScript `server/` and React `web/` still exist and are unused; do not edit them; delete when the owner agrees.
 - **AI:** Gemini is picked first when `GEMINI_API_KEY` is set, then Claude, else the offline keyword assistant (`Ai.kt`, `GeminiAgent.kt`, `ClaudeAgent.kt`).  **Real Gemini replies have now been seen (2026-12-19) with `gemini-3.5-flash-lite`**; the Claude path is still untested. If Gemini fails, that turn falls back to keyword mode ("mode":"offline"). The Kotlin Claude path uses the plain messages endpoint (no server-side fallback, no effort setting). The default model `gemini-3.5-flash-lite` is a setting (`GEMINI_MODEL`); `gemini-2.5-flash` is closed to new accounts.
 - **Kotlin app** (`android/`, package `app.saathi.elder`, Gradle 8.9, compileSdk 35): builds, 3 JVM tests pass, installed on the owner's phone. Verified on the phone: Bangla home screen with live data, Talk screen, booking Dr. Sen with the yes/no card, server records it; the owner confirmed SOS dials the first contact. **Not verified:** microphone and speech recognition, phone voice output, the typed box (an earlier adb test did not send), medicine alarms (app closed, reboot), battery settings. The library versions in `gradle/libs.versions.toml` compile today but are not otherwise reviewed.
+- **Phone checks done 2026-12-19:** typed box sends (OK), instant yes (OK, books within 1 s), keyboard now closes on send (installed). Latency measured, see P1-22. Server has 61 tests. **Still not checked:** microphone, phone voice, alarms.
 - **Known gaps:** confirm-card summary text is English from the server; alarm notification text is English; contact phone numbers in the seed are fake (P1-19); no cache when the server is unreachable; no login (the owner said to skip it for now).
 - **Not built:** ElevenLabs voice, Scribe, Gemini Live (section 2A), Telegram alerts, n8n events, prescription photo, and everything in Phases 2 and 3. The ElevenLabs account has about 100k credits and n8n is available for one month (owner's statements, unverified). The Bangla playground test (section 2A) has not been run.
 - **Connecting the phone:** over USB use `adb reverse tcp:8787 tcp:8787` and the server `http://localhost:8787`. Over Wi-Fi use the laptop's address `http://<laptop-ip>:8787` and allow port 8787 in Windows Firewall (the network was "Public"; the rule needs an administrator).

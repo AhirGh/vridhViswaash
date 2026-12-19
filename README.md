@@ -11,7 +11,7 @@ A talking assistant for elders who live alone. She speaks in Bangla, Hindi or En
 
 | Folder | What it is |
 |---|---|
-| `server-kt/` | **The same server in Kotlin (Ktor)**, with the family dashboard at `/family`. Run: `cd server-kt && ./gradlew run`. Tests: `./gradlew test` (52). |
+| `server-kt/` | **The same server in Kotlin (Ktor)**, with the family dashboard at `/family`. Run: `cd server-kt && ./gradlew run`. Tests: `./gradlew test` (61). |
 | `server/` | Node + TypeScript (original; kept until you delete it). The assistant (Claude with 12 tools, or a keyword assistant when there is no AI key), the data store, the HTTP API. 59 tests. |
 | `web/` | React app: elder screens (`/`, `/talk`), family dashboard (`/family`), setup (`/settings`). |
 | `android/` | **The elder's Android app in Kotlin + Jetpack Compose** (scaffold, not yet compiled). |
@@ -53,3 +53,19 @@ npm test
 ## Reset demo data
 
 `curl -X POST http://localhost:8787/api/reset`
+
+## Publish to GitHub
+
+Your keys live in `server-kt/.env`, which is git-ignored (so are `*.apk`, `build/`, `node_modules`). From `C:\founderHouse`:
+
+```
+git init -b main
+git add .
+git status
+git ls-files | Select-String "\.env$|\.apk$|node_modules"   # must print nothing
+git commit -m "Saathi: Kotlin server, Android app and plan"
+git remote add origin https://github.com/Zeeshan3h3/vridhViswaash.git
+git push -u origin main
+```
+
+Make the repository private. If a key is ever pushed, create a new key at once.

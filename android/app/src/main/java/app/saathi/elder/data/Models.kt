@@ -22,7 +22,19 @@ enum class Lang(val code: String, val speechTag: String, val label: String) {
 }
 
 @Serializable
-data class Elder(val name: String, val age: Int = 0, val language: String = "bn", val area: String = "", val city: String = "")
+data class Elder(
+    val name: String,
+    val age: Int = 0,
+    val language: String = "bn",
+    val area: String = "",
+    val city: String = "",
+    val phone: String = "",
+    val bloodGroup: String = "",
+    val conditions: String = "",
+    val allergies: String = "",
+    val emergencyNotes: String = "",
+    val onboardingCompleted: Boolean = false,
+)
 
 @Serializable
 data class Contact(
@@ -103,6 +115,11 @@ data class UserSettingsDto(
     val speakSlower: Boolean = false,
     val confirmReadBack: Boolean = true,
     val addressStyle: String = "respectful",
+    val shareMedicinesWithFamily: Boolean = true,
+    val shareAppointmentsWithFamily: Boolean = true,
+    val shareCheckinMoodWithFamily: Boolean = true,
+    val shareLocationOnSos: Boolean = true,
+    val consentAccepted: Boolean = false,
 )
 
 @Serializable
@@ -359,6 +376,27 @@ data class SaveMetricsResponse(
 data class UpdateSettingsRequest(
     val language: String? = null,
     val speakSlower: Boolean? = null,
+    val addressStyle: String? = null,
+    val shareMedicinesWithFamily: Boolean? = null,
+    val shareAppointmentsWithFamily: Boolean? = null,
+    val shareCheckinMoodWithFamily: Boolean? = null,
+    val shareLocationOnSos: Boolean? = null,
+    val consentAccepted: Boolean? = null,
+)
+
+@Serializable
+data class UpdateProfileRequest(
+    val name: String? = null,
+    val age: Int? = null,
+    val language: String? = null,
+    val area: String? = null,
+    val city: String? = null,
+    val phone: String? = null,
+    val bloodGroup: String? = null,
+    val conditions: String? = null,
+    val allergies: String? = null,
+    val emergencyNotes: String? = null,
+    val onboardingCompleted: Boolean? = null,
 )
 
 @Serializable

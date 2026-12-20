@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -260,7 +261,147 @@ fun Modifier.saathiUrgentCard(
     .specularRim(topAlpha = 0.86f, bottomTint = Color(0x18A81F18))
     .border(1.5.dp, SaathiColors.RedLine, shape)
 
-/** Sticky top bar matching .topbar in index.html. */
+/**
+ * Persistent global top navigation bar anchored at the top across all windows:
+ * shows Saathi logo + app name + active window/connection info on the left,
+ * and the top-right User Profile & Navigation Hub button on the right.
+ */
+@Composable
+fun SaathiGlobalNavBar(
+    windowLabel: String,
+    infoLine: String,
+    online: Boolean,
+    profileActive: Boolean,
+    canReturnHome: Boolean,
+    showUserIcon: Boolean = true,
+    onLogoClick: () -> Unit,
+    onUserIconClick: () -> Unit,
+    userIconDescription: String = "Open profile and app navigation",
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xF6FFFFFF), Color(0xEAF2FAF5)),
+                ),
+            ),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .then(if (canReturnHome) Modifier.clickable(onClick = onLogoClick) else Modifier)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SaathiLogo(36.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Text(
+                            "Saathi",
+                            color = SaathiColors.Text,
+                            fontSize = 19.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                        Text(
+                            windowLabel,
+                            color = SaathiColors.GreenDark,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .clip(SaathiShapes.Pill)
+                                .background(SaathiColors.GreenDeep)
+                                .border(1.dp, SaathiColors.GreenLine, SaathiShapes.Pill)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (online) SaathiColors.GreenMid else SaathiColors.AmberAccent),
+                        )
+                        Text(
+                            infoLine,
+                            color = SaathiColors.Muted,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            if (showUserIcon) {
+                Spacer(Modifier.width(8.dp))
+
+                // Top-right User Profile & Navigation Hub Icon Button (min 48.dp tap target)
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .shadow(
+                            elevation = if (profileActive) 10.dp else 6.dp,
+                            shape = CircleShape,
+                            ambientColor = SaathiColors.ShadowSoft,
+                            spotColor = SaathiColors.Shadow,
+                        )
+                        .clip(CircleShape)
+                        .background(if (profileActive) SaathiColors.GreenDeep else Color.White)
+                        .border(
+                            width = if (profileActive) 2.2.dp else 1.2.dp,
+                            color = if (profileActive) SaathiColors.Green else SaathiColors.GreenLine,
+                            shape = CircleShape,
+                        )
+                        .clickable(onClick = onUserIconClick)
+                        .semantics { contentDescription = userIconDescription; role = Role.Button },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SaathiSlotImage(
+                        slot = AppImageSlot.USER_AVATAR,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        contentDescription = userIconDescription,
+                        fallback = {
+                            Icon(
+                                Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = SaathiColors.GreenDark,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        Hairline(Modifier.background(SaathiColors.GlassEdge))
+    }
+}
+
+/** Compact contextual page subheader strip displayed below SaathiGlobalNavBar when a screen has actions or a subtitle. */
 @Composable
 fun SaathiTopBar(
     title: String,
@@ -270,12 +411,12 @@ fun SaathiTopBar(
     Column(
         Modifier
             .fillMaxWidth()
-            .background(SaathiColors.TopBarBg),
+            .background(SaathiColors.TopBarBg.copy(alpha = 0.64f)),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -283,16 +424,20 @@ fun SaathiTopBar(
                 Text(
                     title,
                     color = SaathiColors.Text,
-                    fontSize = 26.sp,
-                    lineHeight = 32.sp,
+                    fontSize = 18.sp,
+                    lineHeight = 22.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
                         color = SaathiColors.Muted,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -300,7 +445,7 @@ fun SaathiTopBar(
                 trailing()
             }
         }
-        Hairline(Modifier.background(SaathiColors.GlassEdge))
+        Hairline(Modifier.background(SaathiColors.GlassEdge.copy(alpha = 0.45f)))
     }
 }
 
@@ -598,10 +743,24 @@ fun SaathiMark(size: Dp = 24.dp) {
     }
 }
 
+/** Saathi brand logo loaded from `<repo>/app_images/` with vector fallback. */
+@Composable
+fun SaathiLogo(size: Dp = 32.dp) {
+    SaathiSlotImage(
+        slot = AppImageSlot.LOGO,
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .border(1.dp, SaathiColors.GreenLine, CircleShape),
+        contentDescription = "Saathi logo",
+        fallback = { SaathiMark(size) },
+    )
+}
+
 @Composable
 fun Wordmark() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SaathiMark(26.dp)
+        SaathiLogo(30.dp)
         Text("Saathi", color = SaathiColors.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
     }
 }

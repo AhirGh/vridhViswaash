@@ -207,7 +207,20 @@ enum class S(val en: String, val hi: String, val bn: String) {
     METRICS_WEEKLY_STATS("Weekly health metric statistics (last 7 days)", "साप्ताहिक स्वास्थ्य आँकड़े (पिछले 7 दिन)", "সাপ্তাহিক স্বাস্থ্য পরিসংখ্যান (গত ৭ দিন)"),
     METRICS_LOG_TITLE("Log checkup metrics (optional)", "जाँच रीडिंग जोड़ें (वैकल्पिक)", "স্বাস্থ্য পরীক্ষার মাপ লিখুন (ঐচ্ছিক)"),
     METRICS_SAVE_BTN("Save checkup reading", "जाँच रीडिंग सहेजें", "পরীক্ষার মাপ সংরক্ষণ করুন"),
-    METRICS_RECENT_TITLE("Recent logged readings ({n})", "हाल की रीडिंग ({n})", "সাম্প্রতিক রেকর্ড ({n})");
+    METRICS_RECENT_TITLE("Recent logged readings ({n})", "हाल की रीडिंग ({n})", "সাম্প্রতিক রেকর্ড ({n})"),
+
+    // Persistent Top Nav Bar, Loading, Onboarding & User Profile Hub
+    PROFILE_TITLE("Profile & app menu", "प्रोफ़ाइल और ऐप मेनू", "প্রোফাইল ও অ্যাপ মেনু"),
+    EDIT_PROFILE("Edit profile", "प्रोफ़ाइल बदलें", "প্রোফাইল বদলান"),
+    ALL_WINDOWS("Navigate to any window", "किसी भी स्क्रीन पर जाएँ", "যেকোনো পাতায় যান"),
+    MEDICAL_ID("Medical ID", "मेडिकल पहचान", "মেডিক্যাল তথ্য"),
+    PRIVACY_SHARING("Privacy & family sharing", "निजता और परिवार साझाकरण", "গোপনীয়তা ও পরিবার শেয়ার"),
+    ONBOARDING_TITLE("Personal care setup", "नया खाता सेटअप", "ব্যক্তিগত সেটআপ"),
+    SETUP_BADGE("Setup", "सेटअप", "সেটআপ"),
+    NAV_CONNECTED("Connected", "जुड़ा हुआ", "সংযুক্ত"),
+    NAV_LOCAL("Local mode", "ऑफ़लाइन मोड", "লোকাল মোড"),
+    LOADING_TAGLINE("Daily companion for peace of mind", "रोज़मर्रा की देखभाल और सुकून का साथी", "প্রতিদিনের যত্ন ও নিশ্চিন্তির সাথী"),
+    ONBOARDING_STEP("Step {n} of {t}", "चरण {n} / {t}", "ধাপ {n} / {t}");
 
     fun text(lang: Lang, vars: Map<String, String> = emptyMap()): String {
         var s = when (lang) { Lang.EN -> en; Lang.HI -> hi; Lang.BN -> bn }

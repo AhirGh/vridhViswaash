@@ -32,6 +32,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    sourceSets {
+        getByName("main") {
+            assets.srcDirs("src/main/assets", "../../app_images")
+        }
+    }
 }
 
 dependencies {

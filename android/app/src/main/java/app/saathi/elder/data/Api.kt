@@ -26,6 +26,29 @@ class ServerSettings(context: Context) {
     var familyPin: String
         get() = prefs.getString("family_pin", null) ?: "1234"
         set(value) = prefs.edit().putString("family_pin", value).apply()
+    var registeredLocally: Boolean
+        get() = prefs.getBoolean("registered_locally", false)
+        set(value) = prefs.edit().putBoolean("registered_locally", value).apply()
+    var onboardingDone: Boolean
+        get() = prefs.getBoolean("onboarding_done", false)
+        set(value) = prefs.edit().putBoolean("onboarding_done", value).apply()
+    var localProfileName: String?
+        get() = prefs.getString("local_profile_name", null)
+        set(value) = prefs.edit().putString("local_profile_name", value).apply()
+    var pendingOnboardingJson: String?
+        get() = prefs.getString("pending_onboarding_json", null)
+        set(value) = prefs.edit().putString("pending_onboarding_json", value).apply()
+
+    fun clearSession() {
+        prefs.edit()
+            .remove("cached_state")
+            .remove("lang")
+            .putBoolean("registered_locally", false)
+            .putBoolean("onboarding_done", false)
+            .remove("local_profile_name")
+            .remove("pending_onboarding_json")
+            .apply()
+    }
 
     companion object {
         const val DEFAULT_URL = "http://10.0.2.2:8787"
@@ -87,6 +110,9 @@ class SaathiApi(
 
     suspend fun saveSettings(req: UpdateSettingsRequest): UserSettingsDto =
         SaathiJson.decodeFromString(call(post("/api/settings", SaathiJson.encodeToString(req))))
+
+    suspend fun saveProfile(req: UpdateProfileRequest): Elder =
+        SaathiJson.decodeFromString(call(post("/api/profile", SaathiJson.encodeToString(req))))
 
     suspend fun confirm(id: String) { call(post("/api/actions/$id/confirm")) }
     suspend fun cancel(id: String) { call(post("/api/actions/$id/cancel")) }

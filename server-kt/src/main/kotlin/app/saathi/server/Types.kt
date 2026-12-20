@@ -28,7 +28,20 @@ enum class Lang(val code: String, val locale: String) {
 }
 
 @Serializable
-data class Elder(val id: String, var name: String, val age: Int, val language: Lang, val area: String, val city: String)
+data class Elder(
+    val id: String,
+    var name: String,
+    val age: Int,
+    val language: Lang,
+    val area: String,
+    val city: String,
+    val phone: String = "",
+    val bloodGroup: String = "",
+    val conditions: String = "",
+    val allergies: String = "",
+    val emergencyNotes: String = "",
+    val onboardingCompleted: Boolean = false,
+)
 
 @Serializable
 data class UserSettings(

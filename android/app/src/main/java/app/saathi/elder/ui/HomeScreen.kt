@@ -124,7 +124,7 @@ fun HomeScreen(vm: AppViewModel) {
                 )
                 BigButton(S.START_AGAIN.text(lang), Modifier.fillMaxWidth()) { vm.refresh() }
                 OutlineBigButton(S.SETTINGS.text(lang), Modifier.fillMaxWidth()) {
-                    vm.screen = AppViewModel.Screen.SETTINGS
+                    vm.navigateTo(AppViewModel.Screen.SETTINGS)
                 }
             }
         }
@@ -178,7 +178,7 @@ fun HomeScreen(vm: AppViewModel) {
                         .clip(SaathiShapes.Pill)
                         .background(SaathiColors.GreenDeep)
                         .border(1.dp, SaathiColors.GreenLine, SaathiShapes.Pill)
-                        .clickable { vm.screen = AppViewModel.Screen.PEOPLE }
+                        .clickable { vm.navigateTo(AppViewModel.Screen.PEOPLE) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -207,7 +207,7 @@ fun HomeScreen(vm: AppViewModel) {
                     topAlpha = 0.90f,
                     bottomAlpha = 0.78f,
                 )
-                .clickable { vm.screen = AppViewModel.Screen.LIVE }
+                .clickable { vm.navigateTo(AppViewModel.Screen.LIVE) }
                 .padding(horizontal = 18.dp, vertical = 18.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -233,7 +233,7 @@ fun HomeScreen(vm: AppViewModel) {
                     orbSize = 98.dp,
                     active = false,
                     description = S.TALK_TO_SAATHI.text(lang),
-                    onClick = { vm.screen = AppViewModel.Screen.LIVE },
+                    onClick = { vm.navigateTo(AppViewModel.Screen.LIVE) },
                 )
                 Text(
                     S.TALK_TO_SAATHI.text(lang),
@@ -256,7 +256,7 @@ fun HomeScreen(vm: AppViewModel) {
                         .border(1.dp, SaathiColors.Border, RoundedCornerShape(24.dp))
                         .clickable {
                             vm.autoAsk = null
-                            vm.screen = AppViewModel.Screen.TALK
+                            vm.navigateTo(AppViewModel.Screen.TALK)
                         }
                         .padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -379,7 +379,7 @@ fun HomeScreen(vm: AppViewModel) {
                 text = S.RX_FORM_SHORT.text(lang),
                 icon = Icons.Outlined.EditNote,
                 modifier = Modifier.weight(1f),
-            ) { vm.screen = AppViewModel.Screen.PRESCRIPTION_FORM }
+            ) { vm.navigateTo(AppViewModel.Screen.PRESCRIPTION_FORM) }
 
             HomeQuickPill(
                 text = S.METRICS_SHORT.text(
@@ -388,7 +388,7 @@ fun HomeScreen(vm: AppViewModel) {
                 ),
                 icon = Icons.Outlined.MonitorHeart,
                 modifier = Modifier.weight(1f),
-            ) { vm.screen = AppViewModel.Screen.HEALTH_METRICS }
+            ) { vm.navigateTo(AppViewModel.Screen.HEALTH_METRICS) }
         }
 
         // Crimson SOS hold bar

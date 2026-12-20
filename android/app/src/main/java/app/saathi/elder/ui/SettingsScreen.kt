@@ -103,8 +103,8 @@ fun SettingsScreen(vm: AppViewModel, standalone: Boolean = false) {
     val batteryOk = remember(vm.screen) { isBatteryUnrestricted(context) }
 
     Column(Modifier.fillMaxSize()) {
-        SaathiTopBar(title = S.SETTINGS.text(lang)) {
-            if (standalone) {
+        if (standalone) {
+            SaathiTopBar(title = S.SETTINGS.text(lang)) {
                 RoundIconButton(Icons.Outlined.Close, S.CLOSE.text(lang)) {
                     vm.screen = AppViewModel.Screen.HOME
                 }

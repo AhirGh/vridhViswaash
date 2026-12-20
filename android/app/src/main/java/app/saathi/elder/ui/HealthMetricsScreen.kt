@@ -6,7 +6,11 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +39,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -53,8 +61,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,13 +75,20 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.saathi.elder.data.ApiException
+import app.saathi.elder.data.DailyDisciplinePoint
+import app.saathi.elder.data.Lang
+import app.saathi.elder.data.MedicineDisciplineStats
+import app.saathi.elder.data.MedicineHistoryEntry
 import app.saathi.elder.data.ReportScanResponse
 import app.saathi.elder.data.SaveMetricItem
 import app.saathi.elder.data.SaveMetricsRequest
+import app.saathi.elder.data.SlotDiscipline
 import app.saathi.elder.data.UnauthorizedException
 import app.saathi.elder.data.WeeklyMetricStats
 import app.saathi.elder.ocr.ImageUtil
@@ -307,157 +327,16 @@ fun HealthMetricsScreen(vm: AppViewModel) {
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // 1. Medicine Discipline Dashboard Card
+            // 1. Upgraded Medicine Discipline Dashboard Card
             val disc = state?.medicineDiscipline
             if (disc != null) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .saathiGlassCard(
-                            SaathiShapes.Card,
-                            elevation = 16.dp,
-                            borderColor = SaathiColors.GreenLine,
-                            topAlpha = 0.92f,
-                            bottomAlpha = 0.80f,
-                        )
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SectionLabel(S.METRICS_DISCIPLINE_7D.text(lang))
-                        Text(
-                            S.METRICS_STREAK.text(lang, mapOf("d" to SaathiTime.digits(lang, disc.streakDays.toString()))),
-                            color = SaathiColors.GreenDark,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(SaathiShapes.Chip)
-                                .background(SaathiColors.GreenDeep)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-
-                    Text(
-                        S.METRICS_ADHERENCE.text(lang, mapOf("p" to SaathiTime.digits(lang, disc.adherencePercent.toString()))),
-                        color = if (disc.adherencePercent >= 80) SaathiColors.Green else SaathiColors.Amber,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        S.METRICS_COUNTS.text(
-                            lang,
-                            mapOf(
-                                "taken" to SaathiTime.digits(lang, disc.takenDoses.toString()),
-                                "sched" to SaathiTime.digits(lang, disc.scheduledDoses.toString()),
-                                "snoozed" to SaathiTime.digits(lang, disc.snoozedDoses.toString()),
-                                "missed" to SaathiTime.digits(lang, disc.missedDoses.toString()),
-                            ),
-                        ),
-                        color = SaathiColors.Muted,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                    )
-
-                    // 7-day bar graph (clean 0 dp fill on 0% days)
-                    if (disc.dailyBreakdown.isNotEmpty()) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.Bottom,
-                        ) {
-                            disc.dailyBreakdown.forEach { day ->
-                                Column(
-                                    Modifier.weight(1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .width(26.dp)
-                                            .height(66.dp)
-                                            .clip(SaathiShapes.Chip)
-                                            .background(SaathiColors.MintTrack)
-                                            .border(1.dp, Color.White.copy(alpha = 0.85f), SaathiShapes.Chip),
-                                        contentAlignment = Alignment.BottomCenter,
-                                    ) {
-                                        val fillDp = if (day.percent <= 0) 0.dp else ((day.percent.coerceIn(10, 100) / 100f) * 62f).dp
-                                        if (fillDp > 0.dp) {
-                                            Box(
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .height(fillDp)
-                                                    .clip(SaathiShapes.Chip)
-                                                    .background(
-                                                        if (day.scheduled == 0 || day.percent >= 80) {
-                                                            Brush.verticalGradient(listOf(SaathiColors.GreenBright, SaathiColors.GreenMid))
-                                                        } else {
-                                                            Brush.verticalGradient(listOf(Color(0xFFE09D30), SaathiColors.AmberAccent))
-                                                        },
-                                                    ),
-                                            )
-                                        }
-                                    }
-                                    Text(day.dayLabel, color = SaathiColors.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
-
-                    if (disc.slotBreakdown.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            disc.slotBreakdown.forEach { slot ->
-                                Text(
-                                    "• ${slot.slot}: ${slot.taken}/${slot.scheduled} (${slot.percent}%)",
-                                    color = SaathiColors.Text,
-                                    fontSize = 14.sp,
-                                )
-                            }
-                        }
-                    }
-
-                    Hairline()
-
-                    val allHistory = state.medicineHistory
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 44.dp)
-                            .clickable { showAllHistoryMeds = !showAllHistoryMeds },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "${allHistory.size} unique medicines ever tracked · ${disc.savedPrescriptionsCount} Rx forms",
-                            color = SaathiColors.Text,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            if (showAllHistoryMeds) "Hide" else "View",
-                            color = SaathiColors.Green,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    AnimatedVisibility(visible = showAllHistoryMeds) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            allHistory.forEach { h ->
-                                Text(
-                                    "• ${h.name} ${h.dose}".trim() +
-                                        " (${h.totalDosesTaken}x taken · ${h.prescriptionCount}x saved)",
-                                    color = SaathiColors.Muted,
-                                    fontSize = 14.sp,
-                                    lineHeight = 20.sp,
-                                )
-                            }
-                        }
-                    }
-                }
+                MedicineDisciplineDashboardCard(
+                    disc = disc,
+                    allHistory = state.medicineHistory,
+                    lang = lang,
+                    showAllHistoryMeds = showAllHistoryMeds,
+                    onToggleHistory = { showAllHistoryMeds = !showAllHistoryMeds },
+                )
             }
 
             // 2. Weekly Statistical Health Metrics Section
@@ -956,4 +835,471 @@ private fun MetricField(
         modifier = Modifier.fillMaxWidth(),
         colors = saathiFieldColors(),
     )
+}
+
+@Composable
+private fun MedicineDisciplineDashboardCard(
+    disc: MedicineDisciplineStats,
+    allHistory: List<MedicineHistoryEntry>,
+    lang: Lang,
+    showAllHistoryMeds: Boolean,
+    onToggleHistory: () -> Unit,
+) {
+    val accentColor = when {
+        disc.scheduledDoses == 0 -> SaathiColors.Green
+        disc.adherencePercent >= 80 -> SaathiColors.Green
+        disc.adherencePercent >= 50 -> SaathiColors.Amber
+        else -> SaathiColors.Red
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .saathiGlassCard(
+                SaathiShapes.Card,
+                elevation = 16.dp,
+                borderColor = SaathiColors.GreenLine,
+                topAlpha = 0.94f,
+                bottomAlpha = 0.82f,
+            )
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Header row: Title + Streak pill
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionLabel(S.METRICS_DISCIPLINE_7D.text(lang), Modifier.weight(1f))
+            Row(
+                Modifier
+                    .clip(SaathiShapes.Chip)
+                    .background(SaathiColors.GreenDeep)
+                    .border(1.dp, SaathiColors.GreenLine, SaathiShapes.Chip)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Outlined.Verified, contentDescription = null, tint = SaathiColors.GreenDark, modifier = Modifier.size(15.dp))
+                Text(
+                    S.METRICS_STREAK.text(lang, mapOf("d" to SaathiTime.digits(lang, disc.streakDays.toString()))),
+                    color = SaathiColors.GreenDark,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Hero Ring Gauge + Count summary pills
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DisciplineRingGauge(percent = disc.adherencePercent, lang = lang, accentColor = accentColor)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    disc.gradeLabel,
+                    color = accentColor,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    S.METRICS_COUNTS.text(
+                        lang,
+                        mapOf(
+                            "taken" to SaathiTime.digits(lang, disc.takenDoses.toString()),
+                            "sched" to SaathiTime.digits(lang, disc.scheduledDoses.toString()),
+                            "snoozed" to SaathiTime.digits(lang, disc.snoozedDoses.toString()),
+                            "missed" to SaathiTime.digits(lang, disc.missedDoses.toString()),
+                        ),
+                    ),
+                    color = SaathiColors.Muted,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                )
+            }
+        }
+
+        // Enhanced 7-day interactive column chart with goal line & day inspection
+        if (disc.dailyBreakdown.isNotEmpty()) {
+            MedicineDisciplineBarChart(days = disc.dailyBreakdown, lang = lang)
+        }
+
+        // Time-of-day slot adherence progress bars
+        if (disc.slotBreakdown.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("By time of day")
+                disc.slotBreakdown.forEach { slot ->
+                    SlotAdherenceRow(slot = slot, lang = lang)
+                }
+            }
+        }
+
+        Hairline()
+
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .clickable(onClick = onToggleHistory),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "${allHistory.size} unique medicines ever tracked · ${disc.savedPrescriptionsCount} Rx forms",
+                color = SaathiColors.Text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+            )
+            Text(
+                if (showAllHistoryMeds) "Hide" else "View",
+                color = SaathiColors.Green,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        AnimatedVisibility(visible = showAllHistoryMeds) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                allHistory.forEach { h ->
+                    Text(
+                        "• ${h.name} ${h.dose}".trim() +
+                            " (${h.totalDosesTaken}x taken · ${h.prescriptionCount}x saved)",
+                        color = SaathiColors.Muted,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DisciplineRingGauge(percent: Int, lang: Lang, accentColor: Color) {
+    val clamped = percent.coerceIn(0, 100)
+    val animSweep by animateFloatAsState(
+        targetValue = (clamped / 100f) * 360f,
+        animationSpec = tween(durationMillis = if (motionAllowed()) 650 else 0, easing = FastOutSlowInEasing),
+        label = "ringSweep",
+    )
+    Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val strokePx = 9.dp.toPx()
+            val inset = strokePx / 2f
+            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+            drawArc(
+                color = SaathiColors.MintTrack,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round),
+            )
+            if (animSweep > 0f) {
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(SaathiColors.GreenBright, accentColor, accentColor)),
+                    startAngle = -90f,
+                    sweepAngle = animSweep,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "${SaathiTime.digits(lang, clamped.toString())}%",
+                color = SaathiColors.Text,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text("7 days", color = SaathiColors.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun MedicineDisciplineBarChart(days: List<DailyDisciplinePoint>, lang: Lang) {
+    var selectedIdx by remember(days.size) { mutableIntStateOf(days.lastIndex.coerceAtLeast(0)) }
+    val safeIdx = selectedIdx.coerceIn(0, (days.size - 1).coerceAtLeast(0))
+    val selectedDay = days[safeIdx]
+    val animate = motionAllowed()
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.White.copy(alpha = 0.88f))
+            .border(1.dp, SaathiColors.Border, RoundedCornerShape(20.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Chart top strip with 80% target indicator
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Daily adherence", color = SaathiColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Target: ${SaathiTime.digits(lang, "80")}%",
+                color = SaathiColors.GreenDark,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(SaathiShapes.Chip)
+                    .background(SaathiColors.MintBg)
+                    .border(1.dp, SaathiColors.GreenLine, SaathiShapes.Chip)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+
+        // Plot Area: Left Y-axis + 7 Day Columns + Background Goal Guide Lines
+        val barTrackHeight = 116.dp
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // Left Y-axis scale aligned to bar track height (after 20.dp top % label row)
+            Column(
+                Modifier
+                    .width(34.dp)
+                    .padding(top = 20.dp)
+                    .height(barTrackHeight),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text("${SaathiTime.digits(lang, "100")}%", color = SaathiColors.Subtle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("${SaathiTime.digits(lang, "50")}%", color = SaathiColors.Subtle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text("${SaathiTime.digits(lang, "0")}%", color = SaathiColors.Subtle, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+
+            Box(Modifier.weight(1f)) {
+                // Reference horizontal lines aligned behind the bar tracks (starts at y = 20.dp)
+                Canvas(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 20.dp)
+                        .height(barTrackHeight),
+                ) {
+                    val dashed = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                    // 100% faint top guide
+                    drawLine(SaathiColors.Border.copy(alpha = 0.6f), Offset(0f, 1f), Offset(size.width, 1f), strokeWidth = 1.dp.toPx())
+                    // 80% emerald dashed goal line (20% from top)
+                    val goalY = size.height * 0.20f
+                    drawLine(SaathiColors.GreenMid.copy(alpha = 0.55f), Offset(0f, goalY), Offset(size.width, goalY), strokeWidth = 1.5.dp.toPx(), pathEffect = dashed)
+                    // 50% midpoint guide
+                    val midY = size.height * 0.50f
+                    drawLine(SaathiColors.Border.copy(alpha = 0.5f), Offset(0f, midY), Offset(size.width, midY), strokeWidth = 1.dp.toPx(), pathEffect = dashed)
+                    // 0% baseline
+                    drawLine(SaathiColors.Border2, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), strokeWidth = 1.2.dp.toPx())
+                }
+
+                // 7 Interactive Day Columns
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    days.forEachIndexed { idx, day ->
+                        val isToday = idx == days.lastIndex
+                        val isSelected = idx == safeIdx
+                        val isRest = day.scheduled == 0
+                        val targetPct = when {
+                            isRest -> 0.24f
+                            day.percent <= 0 -> 0.06f
+                            else -> (day.percent.coerceIn(8, 100) / 100f)
+                        }
+                        val animatedFraction by animateFloatAsState(
+                            targetValue = targetPct,
+                            animationSpec = tween(durationMillis = if (animate) 550 else 0, easing = FastOutSlowInEasing),
+                            label = "dayBar$idx",
+                        )
+
+                        val barBrush = when {
+                            isRest -> Brush.verticalGradient(listOf(SaathiColors.MintTrack, SaathiColors.MintTrack))
+                            day.percent >= 80 -> Brush.verticalGradient(listOf(SaathiColors.GreenBright, SaathiColors.Green))
+                            day.percent >= 50 -> Brush.verticalGradient(listOf(Color(0xFFF2B544), SaathiColors.AmberAccent))
+                            else -> Brush.verticalGradient(listOf(Color(0xFFE57368), SaathiColors.Red))
+                        }
+                        val valColor = when {
+                            isRest -> SaathiColors.Subtle
+                            day.percent >= 80 -> SaathiColors.GreenDark
+                            day.percent >= 50 -> SaathiColors.Amber
+                            else -> SaathiColors.Red
+                        }
+
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .then(
+                                    if (isSelected) {
+                                        Modifier
+                                            .background(SaathiColors.MintBg)
+                                            .border(1.dp, SaathiColors.GreenLine, RoundedCornerShape(14.dp))
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                .clickable { selectedIdx = idx }
+                                .padding(vertical = 2.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = if (isRest) "—" else "${SaathiTime.digits(lang, day.percent.toString())}%",
+                                color = valColor,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.height(16.dp),
+                            )
+
+                            Box(
+                                Modifier
+                                    .width(24.dp)
+                                    .height(barTrackHeight)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SaathiColors.MintTrack.copy(alpha = 0.55f)),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                val barHeight = barTrackHeight * animatedFraction
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(barHeight)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(barBrush)
+                                        .then(
+                                            if (isRest) Modifier.border(1.dp, SaathiColors.Border2, RoundedCornerShape(12.dp))
+                                            else Modifier,
+                                        ),
+                                )
+                            }
+
+                            Text(
+                                text = if (isToday) "${day.dayLabel}*" else day.dayLabel,
+                                color = if (isToday || isSelected) SaathiColors.GreenDark else SaathiColors.Text,
+                                fontSize = 12.sp,
+                                fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Text(
+                                text = if (isRest) "Rest" else "${SaathiTime.digits(lang, day.taken.toString())}/${SaathiTime.digits(lang, day.scheduled.toString())}",
+                                color = SaathiColors.Subtle,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Selected Day Callout Strip (easy plain-English explanation of the selected bar)
+        val isSelectedToday = safeIdx == days.lastIndex
+        val detailSummary = if (selectedDay.scheduled == 0) {
+            "${if (isSelectedToday) "Today (${selectedDay.dayLabel})" else "${selectedDay.dayLabel} (${selectedDay.date})"} · No scheduled doses recorded"
+        } else {
+            "${if (isSelectedToday) "Today (${selectedDay.dayLabel})" else "${selectedDay.dayLabel} (${selectedDay.date})"} · ${SaathiTime.digits(lang, selectedDay.taken.toString())} of ${SaathiTime.digits(lang, selectedDay.scheduled.toString())} doses taken (${SaathiTime.digits(lang, selectedDay.percent.toString())}%)"
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(SaathiShapes.Small)
+                .background(SaathiColors.MintBg)
+                .border(1.dp, SaathiColors.GreenLine, SaathiShapes.Small)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = SaathiColors.GreenDark, modifier = Modifier.size(16.dp))
+            Text(
+                detailSummary,
+                color = SaathiColors.Text,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 18.sp,
+            )
+        }
+
+        // Compact 2x2 Color Legend
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LegendDotItem("On target (≥80%)", SaathiColors.GreenMid, Modifier.weight(1f))
+                LegendDotItem("Partial (50–79%)", SaathiColors.AmberAccent, Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LegendDotItem("Low / Missed (<50%)", SaathiColors.Red, Modifier.weight(1f))
+                LegendDotItem("Rest (No doses due)", SaathiColors.Border2, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendDotItem(label: String, color: Color, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(label, color = SaathiColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun SlotAdherenceRow(slot: SlotDiscipline, lang: Lang) {
+    val fillFrac by animateFloatAsState(
+        targetValue = (slot.percent.coerceIn(0, 100) / 100f),
+        animationSpec = tween(durationMillis = if (motionAllowed()) 500 else 0, easing = FastOutSlowInEasing),
+        label = "slot${slot.slot}",
+    )
+    val barColor = when {
+        slot.percent >= 80 -> SaathiColors.GreenMid
+        slot.percent >= 50 -> SaathiColors.AmberAccent
+        else -> SaathiColors.Red
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(SaathiShapes.Small)
+            .background(Color.White.copy(alpha = 0.78f))
+            .border(1.dp, SaathiColors.Border, SaathiShapes.Small)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(slot.slot, color = SaathiColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "${SaathiTime.digits(lang, slot.taken.toString())}/${SaathiTime.digits(lang, slot.scheduled.toString())} · ${SaathiTime.digits(lang, slot.percent.toString())}%",
+                color = SaathiColors.Muted,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(SaathiShapes.Pill)
+                .background(SaathiColors.MintTrack),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(fillFrac.coerceAtLeast(0.03f))
+                    .height(8.dp)
+                    .clip(SaathiShapes.Pill)
+                    .background(barColor),
+            )
+        }
+    }
 }

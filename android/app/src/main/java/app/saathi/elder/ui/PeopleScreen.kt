@@ -72,8 +72,6 @@ fun PeopleScreen(vm: AppViewModel) {
     var formError by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize()) {
-        SaathiTopBar(title = S.PEOPLE_TITLE.text(lang))
-
         if (state == null) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text(
@@ -215,13 +213,13 @@ fun PeopleScreen(vm: AppViewModel) {
                         icon = Icons.Outlined.CalendarToday,
                     ) {
                         vm.autoAsk = S.ASK_DOCTOR.text(lang)
-                        vm.screen = AppViewModel.Screen.TALK
+                        vm.navigateTo(AppViewModel.Screen.TALK)
                     }
                     OutlineBigButton(
                         text = S.LIVE_TITLE.text(lang),
                         modifier = Modifier.weight(1f),
                         icon = Icons.Outlined.Mic,
-                    ) { vm.screen = AppViewModel.Screen.LIVE }
+                    ) { vm.navigateTo(AppViewModel.Screen.LIVE) }
                 }
             }
 

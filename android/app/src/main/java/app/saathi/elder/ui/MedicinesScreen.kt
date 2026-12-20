@@ -116,7 +116,7 @@ fun MedicinesScreen(vm: AppViewModel) {
             HeaderPillButton(
                 text = S.SCAN_SHORT.text(lang),
                 icon = Icons.Outlined.DocumentScanner,
-            ) { vm.screen = AppViewModel.Screen.SCAN }
+            ) { vm.navigateTo(AppViewModel.Screen.SCAN) }
         }
 
         if (state == null) {
@@ -496,7 +496,7 @@ fun MedicinesScreen(vm: AppViewModel) {
                 text = S.OPEN_RX_FORM.text(lang),
                 modifier = Modifier.fillMaxWidth(),
                 icon = Icons.Outlined.EditNote,
-            ) { vm.screen = AppViewModel.Screen.PRESCRIPTION_FORM }
+            ) { vm.navigateTo(AppViewModel.Screen.PRESCRIPTION_FORM) }
 
             Spacer(Modifier.height(6.dp))
         }

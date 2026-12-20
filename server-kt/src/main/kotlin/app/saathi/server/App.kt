@@ -159,21 +159,90 @@ fun Application.saathiModule(
             val lang = langCode?.let { Lang.fromCode(it) }
             // The language (English, Hindi or Bangla) is saved with the account, so it follows her to a new phone.
             if (langCode != null && lang == null) return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "language must be en, hi or bn"))
+            fun boolField(key: String): Boolean? =
+                (b[key] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull()
+
+            val nowStr = store.now().toString()
             val updated = store.update { db ->
                 val cur = db.settings
+                val consent = boolField("consentAccepted") ?: cur.consentAccepted
                 val next = cur.copy(
                     language = lang ?: cur.language,
-                    speakSlower = (b["speakSlower"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: cur.speakSlower,
+                    speakSlower = boolField("speakSlower") ?: cur.speakSlower,
                     voiceMode = b.str("voiceMode").ifBlank { cur.voiceMode },
-                    confirmReadBack = (b["confirmReadBack"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toBooleanStrictOrNull() ?: cur.confirmReadBack,
+                    confirmReadBack = boolField("confirmReadBack") ?: cur.confirmReadBack,
                     addressStyle = b.str("addressStyle").ifBlank { cur.addressStyle },
-                    updatedAt = store.now().toString(),
+                    shareMedicinesWithFamily = boolField("shareMedicinesWithFamily") ?: cur.shareMedicinesWithFamily,
+                    shareAppointmentsWithFamily = boolField("shareAppointmentsWithFamily") ?: cur.shareAppointmentsWithFamily,
+                    shareCheckinMoodWithFamily = boolField("shareCheckinMoodWithFamily") ?: cur.shareCheckinMoodWithFamily,
+                    shareLocationOnSos = boolField("shareLocationOnSos") ?: cur.shareLocationOnSos,
+                    consentAccepted = consent,
+                    consentAt = if (consent && cur.consentAt == null) nowStr else cur.consentAt,
+                    updatedAt = nowStr,
                 )
                 db.settings = next
                 if (lang != null) db.elder = db.elder.copy(language = lang)
                 next
             }
             call.respond(updated)
+        }
+
+        /** Updates elder profile, medical ID metadata, and marks onboarding setup complete. */
+        post("/api/profile") {
+            val store = storeOf(call)
+            val b = call.jsonBody()
+            val hasName = b.containsKey("name")
+            val rawName = b.str("name").trim().take(60)
+            if (hasName && rawName.isEmpty()) {
+                return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "name cannot be blank"))
+            }
+            val langCode = b.str("language").ifBlank { null }
+            val lang = langCode?.let { Lang.fromCode(it) }
+            if (langCode != null && lang == null) {
+                return@post call.respond(HttpStatusCode.BadRequest, obj("error" to "language must be en, hi or bn"))
+            }
+            val ageVal = b.int("age")?.coerceIn(1, 130)
+            val onboardingDone = (b["onboardingCompleted"] as? kotlinx.serialization.json.JsonPrimitive)
+                ?.content?.toBooleanStrictOrNull()
+
+            val nowStr = store.now().toString()
+            val updatedElder = store.update { db ->
+                val cur = db.elder
+                val nextElder = cur.copy(
+                    name = if (hasName) rawName else cur.name,
+                    age = ageVal ?: cur.age,
+                    language = lang ?: cur.language,
+                    area = if (b.containsKey("area")) b.str("area").trim().take(60) else cur.area,
+                    city = if (b.containsKey("city")) b.str("city").trim().take(60) else cur.city,
+                    phone = if (b.containsKey("phone")) b.str("phone").trim().take(24) else cur.phone,
+                    bloodGroup = if (b.containsKey("bloodGroup")) b.str("bloodGroup").trim().take(16) else cur.bloodGroup,
+                    conditions = if (b.containsKey("conditions")) b.str("conditions").trim().take(240) else cur.conditions,
+                    allergies = if (b.containsKey("allergies")) b.str("allergies").trim().take(240) else cur.allergies,
+                    emergencyNotes = if (b.containsKey("emergencyNotes")) b.str("emergencyNotes").trim().take(280) else cur.emergencyNotes,
+                    onboardingCompleted = onboardingDone ?: cur.onboardingCompleted,
+                )
+                db.elder = nextElder
+                if (lang != null) db.settings = db.settings.copy(language = lang, updatedAt = nowStr)
+                if (onboardingDone == true && !cur.onboardingCompleted) {
+                    db.feed.add(
+                        0,
+                        FeedEvent(
+                            id = newId("f"),
+                            at = nowStr,
+                            kind = "system",
+                            title = "Profile setup completed: ${nextElder.name}",
+                            detail = listOfNotNull(
+                                "Age ${nextElder.age}".takeIf { nextElder.age > 0 },
+                                nextElder.area.takeIf { it.isNotBlank() },
+                                nextElder.bloodGroup.takeIf { it.isNotBlank() }?.let { "Blood $it" },
+                            ).joinToString(" · "),
+                            severity = "info",
+                        ),
+                    )
+                }
+                nextElder
+            }
+            call.respond(HttpStatusCode.OK, updatedElder)
         }
 
         post("/api/talk") {

@@ -78,7 +78,22 @@ fun HTML.familyPage(s: StateView) {
                     div("avatar") { +initials(s.elder.name) }
                     div {
                         div { style = "font-weight:600"; +s.elder.name }
-                        div("small") { +"Age ${s.elder.age} · ${s.elder.area}" }
+                        div("small") {
+                            +(listOfNotNull(
+                                "Age ${s.elder.age}",
+                                s.elder.area.takeIf { it.isNotBlank() },
+                                s.elder.bloodGroup.takeIf { it.isNotBlank() }?.let { "Blood $it" },
+                            ).joinToString(" · "))
+                        }
+                        if (s.elder.conditions.isNotBlank() || s.elder.allergies.isNotBlank()) {
+                            div("small") {
+                                style = "margin-top:4px;font-size:12px"
+                                +(listOfNotNull(
+                                    s.elder.conditions.takeIf { it.isNotBlank() },
+                                    s.elder.allergies.takeIf { it.isNotBlank() }?.let { "Allergies: $it" },
+                                ).joinToString(" · "))
+                            }
+                        }
                     }
                 }
                 div {
@@ -164,32 +179,90 @@ fun HTML.familyPage(s: StateView) {
                     section("panel") {
                         attributes["id"] = "discipline"
                         style = "flex:3 1 380px"
+                        val disc = s.medicineDiscipline
+                        val gradeCls = when {
+                            disc.scheduledDoses == 0 -> " plain"
+                            disc.adherencePercent >= 80 -> ""
+                            disc.adherencePercent >= 50 -> " amber"
+                            else -> " urgent"
+                        }
                         div("between") {
                             style = "align-items:center"
                             h2 { +"Medicine discipline (7-day)" }
-                            span("chip" + if (s.medicineDiscipline.adherencePercent >= 80) "" else " amber") { +s.medicineDiscipline.gradeLabel }
-                        }
-                        div("small") {
-                            +"${s.medicineDiscipline.takenDoses} taken · ${s.medicineDiscipline.snoozedDoses} snoozed · ${s.medicineDiscipline.missedDoses} missed · ${s.medicineDiscipline.distinctMedicinesEver} unique medicines tracked"
-                        }
-                        div("bar-week") {
-                            for (day in s.medicineDiscipline.dailyBreakdown) {
-                                div("bar-col") {
-                                    div("bar-track") {
-                                        div("bar-fill" + if (day.scheduled == 0 || day.percent >= 80) "" else " amber") {
-                                            style = "height:${day.percent.coerceIn(6, 100)}%"
-                                        }
-                                    }
-                                    div("small") { style = "font-size:12px"; +"${day.percent}%" }
-                                    div("small") { style = "font-weight:600;color:var(--text)"; +day.dayLabel }
+                            div("chips") {
+                                span("chip$gradeCls") { +disc.gradeLabel }
+                                if (disc.streakDays > 0) {
+                                    span("chip") { +"${disc.streakDays}d streak" }
                                 }
                             }
                         }
-                        if (s.medicineDiscipline.slotBreakdown.isNotEmpty()) {
-                            div("chips") {
-                                for (slot in s.medicineDiscipline.slotBreakdown) {
-                                    span("chip" + if (slot.percent >= 80) "" else " plain") {
-                                        +"${slot.slot}: ${slot.taken}/${slot.scheduled} (${slot.percent}%)"
+                        div("small") {
+                            +"${disc.takenDoses} taken · ${disc.snoozedDoses} snoozed · ${disc.missedDoses} missed · ${disc.distinctMedicinesEver} unique medicines tracked"
+                        }
+                        div("disc-chart-box") {
+                            div("disc-goal-line") {
+                                span("disc-goal-tag") { +"80% goal" }
+                            }
+                            div("bar-week disc-week") {
+                                for ((idx, day) in disc.dailyBreakdown.withIndex()) {
+                                    val isToday = idx == disc.dailyBreakdown.lastIndex
+                                    val isRest = day.scheduled == 0
+                                    val fillCls = when {
+                                        isRest -> " empty"
+                                        day.percent >= 80 -> ""
+                                        day.percent >= 50 -> " amber"
+                                        else -> " red"
+                                    }
+                                    val pctLabel = when {
+                                        isRest -> "—"
+                                        else -> "${day.percent}%"
+                                    }
+                                    val barHeight = when {
+                                        isRest -> 20
+                                        day.percent == 0 -> 8
+                                        else -> day.percent.coerceIn(10, 100)
+                                    }
+                                    div("bar-col" + if (isToday) " today" else "") {
+                                        div("bar-val") { +pctLabel }
+                                        div("bar-track disc-track") {
+                                            div("bar-fill$fillCls") {
+                                                style = "height:${barHeight}%"
+                                            }
+                                        }
+                                        div("small") {
+                                            style = "font-weight:700;color:var(--text)"
+                                            +(if (isToday) "${day.dayLabel}*" else day.dayLabel)
+                                        }
+                                        div("bar-ratio") {
+                                            +(if (isRest) "No due" else "${day.taken}/${day.scheduled}")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        div("disc-legend") {
+                            span("disc-key") { span("disc-dot green") {}; +"On target (>=80%)" }
+                            span("disc-key") { span("disc-dot amber") {}; +"Partial (50-79%)" }
+                            span("disc-key") { span("disc-dot red") {}; +"Low (<50%)" }
+                            span("disc-key") { span("disc-dot rest") {}; +"No due doses" }
+                        }
+                        if (disc.slotBreakdown.isNotEmpty()) {
+                            div("slot-list") {
+                                for (slot in disc.slotBreakdown) {
+                                    val slotCls = when {
+                                        slot.percent >= 80 -> ""
+                                        slot.percent >= 50 -> " amber"
+                                        else -> " red"
+                                    }
+                                    div("slot-row") {
+                                        div("between") {
+                                            style = "align-items:center"
+                                            span { style = "font-weight:600;font-size:14px"; +slot.slot }
+                                            span("small") { +"${slot.taken}/${slot.scheduled} · ${slot.percent}%" }
+                                        }
+                                        div("slot-track") {
+                                            div("slot-fill$slotCls") { style = "width:${slot.percent.coerceIn(4, 100)}%" }
+                                        }
                                     }
                                 }
                             }

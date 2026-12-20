@@ -134,4 +134,49 @@ class AppTest {
             assertTrue("Dr. Sen" in names)
         }
     }
+
+    @Test
+    fun `profile update persists elder registration medical metadata and onboarding status`() {
+        val store = newStore()
+        withApp(store) {
+            val bad = post("/api/profile", """{"name":"   "}""")
+            assertEquals(HttpStatusCode.BadRequest, bad.status)
+
+            val ok = post(
+                "/api/profile",
+                """{"name":"Asha Devi","age":74,"language":"hi","area":"Jadavpur","city":"Kolkata","phone":"+919830011223","bloodGroup":"O+","conditions":"Hypertension, Arthritis","allergies":"Sulfa","emergencyNotes":"Prefers tea after walk","onboardingCompleted":true}""",
+            )
+            assertEquals(HttpStatusCode.OK, ok.status)
+            val body = ok.json()
+            assertEquals("Asha Devi", body.str("name"))
+            assertEquals("O+", body.str("bloodGroup"))
+            assertEquals("true", body["onboardingCompleted"]?.toString())
+
+            val s = client.get("/api/state").json()
+            val elder = s["elder"]!!.jsonObject
+            assertEquals("Asha Devi", elder.str("name"))
+            assertEquals("Sulfa", elder.str("allergies"))
+            assertEquals("hi", elder.str("language"))
+        }
+        val roundTripped = dbFromFirestoreMap(dbToFirestoreMap(store.read()))
+        assertTrue(roundTripped.elder.onboardingCompleted)
+        assertEquals("O+", roundTripped.elder.bloodGroup)
+    }
+
+    @Test
+    fun `settings endpoint persists privacy sharing flags and consent timestamp`() {
+        val store = newStore()
+        withApp(store) {
+            val res = post(
+                "/api/settings",
+                """{"language":"en","speakSlower":true,"shareMedicinesWithFamily":true,"shareCheckinMoodWithFamily":false,"shareLocationOnSos":true,"consentAccepted":true}""",
+            )
+            assertEquals(HttpStatusCode.OK, res.status)
+            val b = res.json()
+            assertEquals("true", b["speakSlower"]?.toString())
+            assertEquals("false", b["shareCheckinMoodWithFamily"]?.toString())
+            assertEquals("true", b["consentAccepted"]?.toString())
+            assertTrue(b.str("consentAt").isNotEmpty())
+        }
+    }
 }
